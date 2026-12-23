@@ -873,6 +873,23 @@ namespace nvhttp {
       BOOST_LOG(logger) << message;
       last_message = message;
     }
+
+    /**
+     * @brief Everything the client would otherwise ask for in five RTSP round trips.
+     *
+     * The launch reply travels over the paired client's mutually authenticated TLS connection,
+     * so this exposes nothing the encrypted RTSP exchange would not. A client that ignores
+     * these fields still works through the normal exchange.
+     */
+    void add_fast_handshake(pt::ptree &tree, rtsp_stream::launch_session_t &launch_session, const boost::asio::ip::address &remote_address) {
+      tree.put("root.LsDescribe", rtsp_stream::describe_payload(launch_session, remote_address));
+      tree.put("root.LsPingPayload", launch_session.av_ping_payload);
+      tree.put("root.LsConnectData", launch_session.control_connect_data);
+      tree.put("root.LsPorts", std::format("{},{},{}", static_cast<int>(net::map_port(stream::VIDEO_STREAM_PORT)), static_cast<int>(net::map_port(stream::CONTROL_PORT)), static_cast<int>(net::map_port(stream::AUDIO_STREAM_PORT))));
+      if (rtsp_stream::can_start_as_before(launch_session, remote_address)) {
+        tree.put("root.LsStarted", 1);
+      }
+    }
   }  // namespace
 
 #ifdef _WIN32
@@ -1404,23 +1421,6 @@ namespace nvhttp {
           include_request_detail_log_fields
         );
       });
-    }
-
-    /**
-     * @brief Everything the client would otherwise ask for in five RTSP round trips.
-     *
-     * The launch reply travels over the paired client's mutually authenticated TLS connection,
-     * so this exposes nothing the encrypted RTSP exchange would not. A client that ignores
-     * these fields still works through the normal exchange.
-     */
-    void add_fast_handshake(pt::ptree &tree, rtsp_stream::launch_session_t &launch_session, const boost::asio::ip::address &remote_address) {
-      tree.put("root.LsDescribe", rtsp_stream::describe_payload(launch_session, remote_address));
-      tree.put("root.LsPingPayload", launch_session.av_ping_payload);
-      tree.put("root.LsConnectData", launch_session.control_connect_data);
-      tree.put("root.LsPorts", std::format("{},{},{}", static_cast<int>(net::map_port(stream::VIDEO_STREAM_PORT)), static_cast<int>(net::map_port(stream::CONTROL_PORT)), static_cast<int>(net::map_port(stream::AUDIO_STREAM_PORT))));
-      if (rtsp_stream::can_start_as_before(launch_session, remote_address)) {
-        tree.put("root.LsStarted", 1);
-      }
     }
 
     std::function<void()> make_stream_start_restore_disarm(

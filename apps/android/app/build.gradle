@@ -167,10 +167,10 @@ android {
 
     testOptions {
         unitTests.includeAndroidResources = true
-        // LightSpeed: two test classes at a time, each in a process of its own. org.gradle.workers.max caps it too.
+        // LightSpeed: as many test classes at a time as gradle.properties allows, each in a process of its own.
         // A failed test says its name and why, also with -q, which build.py uses.
         unitTests.all {
-            maxParallelForks = 2
+            maxParallelForks = gradle.startParameter.maxWorkerCount
             testLogging.quiet {
                 events 'failed'
                 exceptionFormat 'full'

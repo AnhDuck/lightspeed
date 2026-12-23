@@ -94,17 +94,18 @@ def main():
     key = digest(made_of, node)
     kept = store / key[:32] / app.name
     # Making the new pages also checks the types in their tests, which Playwright doesn't. So that check still runs for changed tests
-    checked = store / f"{digest(made_of, node, tests=True)[:32]}.checked" if app.name == "web" else None
+    checked = store / f"{digest(made_of, node, tests=True)[:32]}.checked"
+    new = app.name == "web"     # it does that check, for which the old one's packages must be there too
     began = time.time()
 
     if args[0] == "ci":
-        if (kept / "index.html").exists() and (not checked or checked.exists()):
+        if (kept / "index.html").exists() and checked.exists():
             return 0
         return install(app, node, run)
 
     out = Path(os.environ[OUTPUT[app.name]])
     if (kept / "index.html").exists():
-        if checked and not checked.exists():
+        if new and not checked.exists():
             if code := subprocess.run([npm, "exec", "--no", "--", "vue-tsc", "--noEmit", "-p", "tsconfig.app.json"], cwd=app, env=env).returncode:
                 return code
             checked.touch()
@@ -121,7 +122,7 @@ def main():
     shutil.copytree(out, part)
     kept.parent.mkdir(parents=True, exist_ok=True)
     part.rename(kept)
-    if checked:
+    if new:
         checked.touch()
     for old in sorted((d for d in store.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime)[:-KEEP]:
         shutil.rmtree(old, ignore_errors=True)

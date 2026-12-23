@@ -9,6 +9,9 @@
   python tools/build.py host "src/config.cpp^"                     # compile one file of it, to see whether it does
   python tools/build.py host-tests [name]    # build and run the PC program's unit tests, all or the matching ones
 
+The release builds and all tests of a kind belong on GitHub's computers: python tools/ci.py. Here they need --here and the reason,
+such as --here "to race it": installing something on our own devices or measuring it.
+
 Every build runs inside a Windows job object, so these hold whatever the build tools try:
   * the whole build together can never use more than MEMORY_LIMIT_GB
   * it runs at the lowest priority, or below normal on a PC only used for development (one that has
@@ -48,6 +51,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 MEMORY_LIMIT_GB = 5
+ON_GITHUB = os.environ.get("GITHUB_ACTIONS") == "true"      # nobody works on those computers: all 4 cores and 16 GB are for this
 MSYS = os.environ.get("LS_MSYS", (Path.home() / "scratch/ls-msys/msys64").as_posix())
 BUILDS = Path.home() / "scratch/ls-build"
 HOST_OUT = Path(os.environ.get("LS_BUILD") or BUILDS / "host").as_posix()        # the release build; the others are named after it
@@ -107,7 +111,7 @@ class Used(ctypes.Structure):
 PRIORITY, JOB_MEMORY, KILL_ON_CLOSE, IDLE_PRIORITY, BELOW_NORMAL_PRIORITY = 0x20, 0x200, 0x2000, 0x40, 0x4000
 
 
-def contain(memory_gb=MEMORY_LIMIT_GB):
+def contain(memory_gb=14 if ON_GITHUB else MEMORY_LIMIT_GB):
     """Put this process, and so everything it starts, in a job that cannot exceed the limits."""
     job = k32.CreateJobObjectW(None, None)
     limits = ExtendedLimits()
@@ -157,6 +161,7 @@ def source_for(out):
 
 def run_in_msys(script):
     env = {**os.environ, "MSYSTEM": "UCRT64", "CHERE_INVOKING": "1", "MSYS2_PATH_TYPE": "minimal"}
+    env.pop("PSMODULEPATH", None)       # started from PowerShell 7 this names its modules, and then Windows PowerShell lacks Get-FileHash
     return subprocess.run([f"{MSYS}/usr/bin/bash.exe", "-lc", script], env=env).returncode
 
 
@@ -181,7 +186,8 @@ def page_files_differ(out, source):
 def build_host(target, out=None, folder="apps/host", options=HOST_OPTIONS):
     out = Path(out or HOST_OUT)
     source = source_for(out) / folder
-    upgrade = cache_options = jobs = ""
+    upgrade = cache_options = ""
+    jobs = "-j 4" if ON_GITHUB else ""      # there without the pools of apps/host/CMakeLists.txt
     if "-DLIGHTSPEED_" in options:
         # Without the first it doesn't keep files with precompiled headers. Without the second it doesn't know what c++.exe is, and
         # then only takes such headers when no file in them has a new date, which in a new folder is never
@@ -209,7 +215,7 @@ def test_host(name):
     code = wanted and build_host(" ".join(wanted), out, folder, TEST_OPTIONS)
     if code:
         print("Some of these tests don't compile, see above. Running the others.", flush=True)
-    return run_in_msys(f"ctest --test-dir '{out.as_posix()}' -R '{name}' -j 2 --timeout 120 --output-on-failure --no-tests=error") or code
+    return run_in_msys(f"ctest --test-dir '{out.as_posix()}' -R '{name}' -j {4 if ON_GITHUB else 2} --timeout 120 --output-on-failure --no-tests=error") or code
 
 
 def host_inputs(targets="sunshine sunshinesvc", out=HOST_OUT):
@@ -252,6 +258,8 @@ def gradle(*args):
     sdk = Path(os.environ["LOCALAPPDATA"], "Android/Sdk")       # where Android Studio puts it; a new checkout has no local.properties to say so
     if "ANDROID_HOME" not in env and sdk.exists():
         env["ANDROID_HOME"] = str(sdk)
+    if ON_GITHUB:
+        args = ["-Dorg.gradle.workers.max=4", "-Dorg.gradle.jvmargs=-Xmx4g", *args]
     # --profile writes how long each step took to apps/android/build/reports/profile
     return subprocess.run([str(ROOT / "apps/android/gradlew.bat"), "--console=plain", "-q", "--profile", *args], cwd=ROOT / "apps/android", env=env).returncode
 
@@ -280,7 +288,11 @@ if __name__ == "__main__":
     ap.add_argument("--release", action="store_true", help="the real thing for other people, slower to build")
     ap.add_argument("--no-install", action="store_true")
     ap.add_argument("--test", metavar="NAME", help="android: run the matching tests instead of building the app")
+    ap.add_argument("--here", metavar="WHY", help="a release build or all tests on this PC instead of on GitHub's")
     a = ap.parse_args()
+    if spent and not a.here and (a.release and not a.target or a.what == "host-tests" and a.target in (None, ".", ".*") or a.test and re.fullmatch(r"[*.]*(com\.limelight\.)?\*(Test)?", a.test)):
+        sys.exit("This is the whole set, up to half an hour of this PC. GitHub's computers do it, all parts at the same time: python tools/ci.py\n"
+                 "What it built comes with --get. Only what must be installed or measured here is built here: add --here \"the reason\"")
     asked = time.time()
     lock, job, began = one_at_a_time(), contain(), time.time()
     atexit.register(report, job, asked, began)

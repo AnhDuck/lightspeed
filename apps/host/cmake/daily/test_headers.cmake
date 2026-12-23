@@ -33,6 +33,8 @@ function(lightspeed_test_headers target)
         target_precompile_headers(lightspeed_test_headers PRIVATE <test_headers.h>)
     endif()
     target_precompile_headers(${target} REUSE_FROM lightspeed_test_headers)
+    # The compiler refuses them for the 16 programs that set a Windows version themselves, and then reads them as text from here
+    target_include_directories(${target} PRIVATE "${SUNSHINE_TEST_REPOSITORY_ROOT}/cmake/daily")
     target_compile_options(${target} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-fpch-preprocess>")
     get_target_property(_sources ${target} SOURCES)
     foreach(_source IN LISTS _sources)

@@ -43,11 +43,11 @@ def refuse():
     """Stop a speed measurement if a day-to-day build of the PC program is running here, or one of the app is on the phone."""
     if slow := [exe for exe in running() if is_daily(exe)]:
         sys.exit(f"{slow[0]} is a day-to-day build: quick to build, slower to run. Its speed says nothing.\n"
-                 "Make the real one with: python tools/build.py host --release, then: python tools/dev_host.py restart")
+                 "Make the real one with: python tools/build.py host --release --here 'to measure it', then: python tools/dev_host.py restart")
     import phone        # not in the public copy, and neither are the speed tools
     if "-quick" in phone.sh(f"dumpsys package {phone.PKG} | grep -m1 versionName"):
         sys.exit("The app on the phone is a day-to-day build. Its speed says nothing.\n"
-                 "Put the real one on it with: python tools/build.py android --release")
+                 "Put the real one on it with: python tools/build.py android --release --here 'to measure it'")
 
 
 if __name__ == "__main__":

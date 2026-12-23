@@ -56,6 +56,7 @@ using HANDLE = void *;
 using HMODULE = void *;
 using DPI_AWARENESS_CONTEXT = void *;
 #define WINAPI
+#undef __stdcall  // a compiler on Windows has its own
 #define __stdcall
 #define SUCCEEDED(status) ((status) >= 0)
 #define FAILED(status) ((status) < 0)

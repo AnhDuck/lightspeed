@@ -3,7 +3,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, 'try/**']       # try/: work that isn't merged yet, sent by tools/ci.py
   pull_request:
   workflow_dispatch:
 permissions:
@@ -55,8 +55,9 @@ jobs:
         run: python tools/build.py ${{ matrix.command }}
         env:
           LS_MSYS: ${{ steps.msys2.outputs.msys2-location }}
+      # Only main's: every branch can read those, and all of them together get 10 GB
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         with:
           path: |
             ~/scratch/ls-build/ccache
@@ -77,7 +78,15 @@ jobs:
 
   app:
     if: ${{ !github.event.repository.private }}
-    name: Android app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: program
+            command: android --release --no-install
+          - part: tests
+            command: android --test '*Test'
+    name: App ${{ matrix.part }}
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
@@ -93,15 +102,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.14'
-      - name: Tests
-        run: python tools/build.py android --test '*Test'
-        env:
-          LS_JAVA_HOME: ${{ steps.java.outputs.path }}
       - name: Build
-        run: python tools/build.py android --release --no-install
+        run: python tools/build.py ${{ matrix.command }}
         env:
           LS_JAVA_HOME: ${{ steps.java.outputs.path }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: matrix.part == 'program'
         with:
           name: LightSpeed-app-unsigned
           path: apps/android/app/build/outputs/apk/**/*.apk

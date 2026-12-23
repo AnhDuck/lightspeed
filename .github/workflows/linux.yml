@@ -1,0 +1,53 @@
+# Whether the Linux version of the PC program still builds, passes its tests and starts. Nobody uses it here and nothing waits for this:
+# README.md calls it untested, and without a graphics chip and a desktop this can't say how well it works.
+name: Linux
+on:
+  push:
+    branches: [main, 'try/**']
+    paths: ['apps/host/**', .github/workflows/linux.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pc:
+    if: ${{ !github.event.repository.private }}
+    name: PC program on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/host
+    env:
+      BRANCH: main
+      BUILD_VERSION: 2.18.9
+      COMMIT: lightspeed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What it needs
+        run: bash scripts/linux_build.sh --step=deps --skip-cuda --skip-cleanup
+      - name: Set up
+        run: bash scripts/linux_build.sh --step=cmake --skip-cuda --skip-cleanup
+      - name: Build
+        id: build
+        run: bash scripts/linux_build.sh --step=build --skip-cuda --skip-cleanup
+      - name: Tests
+        run: ctest --test-dir build -j 4 --timeout 120 --output-on-failure --no-tests=error
+      - name: Start it and open its page
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          sudo cmake --install build > /dev/null
+          xvfb-run -a vibepollo > ~/run.log 2>&1 &
+          for i in $(seq 30); do
+            code=$(curl -sk -o page.html -w '%{http_code}' https://localhost:47990/ || true)
+            [ "$code" = 200 ] || [ "$code" = 307 ] && break
+            sleep 1
+          done
+          tail -40 ~/run.log
+          echo "The page answers $code after $i s"
+          [ "$code" = 200 ] || [ "$code" = 307 ]

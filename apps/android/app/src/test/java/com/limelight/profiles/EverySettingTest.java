@@ -80,6 +80,7 @@ public class EverySettingTest {
             }
         }
         String now = String.join("\n", lines) + "\n";
+        new File("build").mkdirs();     // a new checkout has only ever built into build-quick
         Files.write(new File("build/every-setting.txt").toPath(), now.getBytes(StandardCharsets.UTF_8));
         String expected = new String(Files.readAllBytes(new File("src/test/resources/every-setting.txt").toPath()), StandardCharsets.UTF_8);
         assertEquals("The settings changed. See the top of this test", expected.replace("\r", ""), now);

@@ -103,6 +103,7 @@ struct display_t {
   DXGI_RATIONAL client_frame_rate_strict {0, 0};
   DXGI_RATIONAL display_refresh_rate {0, 1};
   int display_refresh_rate_rounded = 0;
+  std::uint64_t recovery_capture_instance = 0;
   explicit display_t(const config_t &config) {
     display_refresh_rate = desktop_refresh;
     display_refresh_rate_rounded = desktop_refresh_rounded;
@@ -124,6 +125,8 @@ std::shared_ptr<display_t> display(int, const std::string &, const config_t &con
 void reset_display(std::shared_ptr<platf::display_t> &disp, int type, const std::string &name, const config_t &config) {
   disp = platf::display(type, name, config);
 }
+// Recovery of a virtual display watches the same callback on Windows, and has nothing to do with demand
+void observe_recovery_capture_frame(const std::string &, std::uint64_t) {}
 using image_event_t = safe::event_t<std::shared_ptr<platf::img_t>>;
 struct capture_ctx_t { std::shared_ptr<image_event_t> images; config_t config; };
 using video::capture_config_for_consumers;
@@ -167,7 +170,7 @@ struct run_t {
 ''' + reset + r'''
   }
   bool tick() {
-    auto switch_display_event = std::make_shared<safe::event_t<int>>();
+    auto switch_display_event = std::make_shared<safe::event_t<display_request_t>>();
     std::uint64_t switch_display_generation = 0;
     std::optional<std::string> pending_switch_output;
     const auto manual_switch_selection = video::policy::capture_selection_e::process_preferred;

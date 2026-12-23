@@ -556,6 +556,25 @@ if [[ "$(printf '%s\n' "$installed_version" "$min_version" | sort -V | head -n1)
   fi
 }
 
+# LightSpeed: Windows doesn't need these, so they aren't in this repo. The versions are those of Vibepollo 2.18.9 (UPSTREAM.md).
+function fetch_linux_sources() {
+  local name url commit folder
+  while read -r name url commit; do
+    folder="$script_dir/../third-party/$name"
+    [[ "$(git -C "$folder" rev-parse HEAD 2>/dev/null)" == "$commit" ]] && continue
+    echo "Getting $name $commit"
+    git init -q "$folder"
+    git -C "$folder" fetch -q --depth 1 "$url" "$commit"
+    git -C "$folder" checkout -q FETCH_HEAD
+  done <<'SOURCES'
+libvirtualdisplay-linux https://github.com/Nonary/libvirtualdisplay.git 9fc7b61b72c79328654d943b2ad7768021cc7d7f
+plasma-wayland-protocols https://github.com/KDE/plasma-wayland-protocols.git 4c015e90ae6c88f2ffa766e899387ef431eade49
+wayland-protocols https://github.com/LizardByte-infrastructure/wayland-protocols.git 0091197f5c1b1f2c131f1410e99f9c95d50646be
+wlr-protocols https://github.com/LizardByte-infrastructure/wlr-protocols.git bf4fc79abc359eea5a0edec0ac6d4a2b2955f82a
+build-deps/third-party/FFmpeg/Vulkan-Headers https://github.com/KhronosGroup/Vulkan-Headers.git 015e25c3c91b70eb1a754d36fb14c4ba6ad9b0b9
+SOURCES
+}
+
 function run_step_deps() {
   echo "Running step: Install dependencies"
 
@@ -575,6 +594,7 @@ function run_step_deps() {
 
   # Install the dependencies
   $package_install_command "${dependencies[@]}"
+  fetch_linux_sources
 
   # reload the environment
   # shellcheck source=/dev/null

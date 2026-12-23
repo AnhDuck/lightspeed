@@ -16,6 +16,9 @@ if(EXISTS "$ENV{USERPROFILE}/.lightspeed/dev-only-pc")  # a PC only used for dev
 endif()
 set(CMAKE_JOB_POOL_COMPILE compile)
 set(CMAKE_JOB_POOL_LINK link)
+if("$ENV{GITHUB_ACTIONS}" STREQUAL "true")   # nobody works on that computer; tools/build.py says how many there
+    unset(CMAKE_JOB_POOL_COMPILE)
+endif()
 
 # LightSpeed: the program names the source file of an error; without the folders of the PC it was built on. The last one that fits counts.
 file(TO_CMAKE_PATH "$ENV{USERPROFILE}" _home)

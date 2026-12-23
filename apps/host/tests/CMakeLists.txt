@@ -9,6 +9,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set_property(GLOBAL PROPERTY JOB_POOLS compile=2 link=1)
     set(CMAKE_JOB_POOL_COMPILE compile)
     set(CMAKE_JOB_POOL_LINK link)
+    if("$ENV{GITHUB_ACTIONS}" STREQUAL "true")   # nobody works on that computer; tools/build.py says how many there
+        unset(CMAKE_JOB_POOL_COMPILE)
+    endif()
 endif()
 
 set(CMAKE_CXX_STANDARD 23)
@@ -244,6 +247,17 @@ if(_sunshine_test_missing_boost_target)
         ${_sunshine_test_boost_components})
 endif()
 find_package(OpenSSL REQUIRED)
+
+# LightSpeed: what the main project finds for its tests too, and nobody does when they are built on their own
+if(WIN32 AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    include("${SUNSHINE_TEST_REPOSITORY_ROOT}/cmake/dependencies/ffmpeg.cmake")
+    find_package(PNG REQUIRED)
+    find_package(JPEG REQUIRED)
+    find_library(STEAM_ARTWORK_WEBP_LIBRARY NAMES webp REQUIRED)
+    set(STEAM_ARTWORK_TEST_DEFINITIONS VIBEPOLLO_STEAM_ARTWORK_IMAGE_LIBS=1)
+    set(STEAM_ARTWORK_TEST_LIBRARIES PNG::PNG JPEG::JPEG ${STEAM_ARTWORK_WEBP_LIBRARY})
+    set(SUNSHINE_LIBVIRTUALGAMEPAD_INCLUDE_DIR "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/include")
+endif()
 
 set(SUNSHINE_TEST_SOCKET_LIBRARIES "")
 if(WIN32)
@@ -894,14 +908,15 @@ sunshine_register_component(NAME test_component_input_validation TEST_SOURCE uni
 sunshine_register_component(NAME test_component_display_device_policy TEST_SOURCE unit/test_display_device.cpp
     PRODUCT_SOURCES "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/display_device_policy.cpp"
     INCLUDE_DIRECTORIES "${OPENSSL_INCLUDE_DIR}"
-    LINK_LIBRARIES nlohmann_json::nlohmann_json)
+    LINK_LIBRARIES nlohmann_json::nlohmann_json ${SUNSHINE_TEST_SOCKET_LIBRARIES})
 sunshine_register_component(NAME test_component_process_policy TEST_SOURCE unit/test_process.cpp
     PRODUCT_SOURCES "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/app_catalog_policy.cpp"
         "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/remote_session.cpp"
     LINK_LIBRARIES Boost::crc nlohmann_json::nlohmann_json)
 sunshine_register_component(NAME test_component_builtin_virtual_display TEST_SOURCE unit/test_builtin_virtual_display.cpp
-    INCLUDE_DIRECTORIES "${OPENSSL_INCLUDE_DIR}"
-    LINK_LIBRARIES nlohmann_json::nlohmann_json Boost::process Boost::log Boost::format sunshine_test_moonlight_headers)
+    INCLUDE_DIRECTORIES "${OPENSSL_INCLUDE_DIR}" ${FFMPEG_INCLUDE_DIRS}
+    LINK_LIBRARIES nlohmann_json::nlohmann_json Boost::process Boost::log Boost::format sunshine_test_moonlight_headers
+        ${SUNSHINE_TEST_SOCKET_LIBRARIES})
 sunshine_register_component(NAME test_component_process_framegen_json TEST_SOURCE unit/test_process_framegen_json.cpp
     PRODUCT_SOURCES "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/app_framegen_config.cpp"
     LINK_LIBRARIES nlohmann_json::nlohmann_json)
@@ -1424,7 +1439,7 @@ sunshine_register_component(NAME test_component_video_colorspace TEST_SOURCE uni
                     "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/logging_policy.cpp"
     INCLUDE_DIRECTORIES ${FFMPEG_INCLUDE_DIRS}
     LINK_LIBRARIES nlohmann_json::nlohmann_json Boost::log Boost::asio Boost::crc Boost::format Boost::process ZLIB::ZLIB ${FFMPEG_LIBRARIES}
-                   ${SUNSHINE_TEST_FFMPEG_PLATFORM_LIBRARIES} ${SUNSHINE_TEST_SOCKET_LIBRARIES})
+                   ${SUNSHINE_TEST_FFMPEG_PLATFORM_LIBRARIES} ${SUNSHINE_TEST_SOCKET_LIBRARIES} sunshine_test_moonlight_headers)
 sunshine_register_component(NAME test_component_wgc_monitor_selection TEST_SOURCE unit/test_wgc_monitor_selection.cpp)
 sunshine_register_component(NAME test_component_input_geometry_transport TEST_SOURCE unit/test_input_geometry_transport.cpp
     LINK_LIBRARIES nlohmann_json::nlohmann_json)
@@ -1899,8 +1914,8 @@ if(WIN32)
         LINK_LIBRARIES sunshine_test_displaydevice_headers)
     sunshine_register_component(NAME test_component_vhf_gamepad_policy TEST_SOURCE unit/platform/windows/test_vhf_gamepad_policy.cpp
         PRODUCT_SOURCES "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/platform/windows/vhf_gamepad_policy.cpp"
-        INCLUDE_DIRECTORIES "${SUNSHINE_LIBVIRTUALGAMEPAD_INCLUDE_DIR}"
-        LINK_LIBRARIES sunshine_test_moonlight_headers Boost::process nlohmann_json::nlohmann_json)
+        INCLUDE_DIRECTORIES "${SUNSHINE_LIBVIRTUALGAMEPAD_INCLUDE_DIR}" ${FFMPEG_INCLUDE_DIRS}
+        LINK_LIBRARIES sunshine_test_moonlight_headers Boost::process nlohmann_json::nlohmann_json ${SUNSHINE_TEST_SOCKET_LIBRARIES})
     sunshine_register_component(NAME test_component_virtual_display_cleanup_policy TEST_SOURCE unit/test_virtual_display_cleanup_policy.cpp)
     sunshine_register_component(NAME test_component_lossless_scaling_policy TEST_SOURCE unit/test_lossless_scaling.cpp
         PRODUCT_SOURCES "${SUNSHINE_TEST_REPOSITORY_ROOT}/tools/playnite_launcher/lossless_scaling_policy.cpp")
@@ -2011,7 +2026,8 @@ if(Python3_Interpreter_FOUND AND SUNSHINE_TEST_GXX)
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/unit/platform/windows/test_playnite_plugin_upgrade.py")
     add_test(NAME regression_playnite_duplicate_migration
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/unit/platform/windows/test_playnite_duplicate_migration.py")
-    find_program(SUNSHINE_TEST_DOTNET NAMES dotnet dotnet.exe)
+    # LightSpeed: tools/build.py leaves Program Files out of the path, and without this the test was always skipped
+    find_program(SUNSHINE_TEST_DOTNET NAMES dotnet dotnet.exe PATHS "$ENV{PROGRAMFILES}/dotnet")
     add_test(NAME regression_playnite_connector_lifecycle
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/playnite_connector/test_lifecycle.py"
             --dotnet "${SUNSHINE_TEST_DOTNET}")
@@ -2134,7 +2150,8 @@ endif()
 sunshine_register_component(NAME test_component_dualsense_usbip_gamepad_policy TEST_SOURCE unit/platform/windows/test_dualsense_usbip_gamepad_policy.cpp
     PRODUCT_SOURCES "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/driver/src/dualsense.cpp"
     INCLUDE_DIRECTORIES ${_dualsense_protocol_test_adapter}
-        "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/include")
+        "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/include"
+    LINK_LIBRARIES sunshine_test_moonlight_headers)
 sunshine_register_component(NAME test_component_dualsense_usbip_gamepad TEST_SOURCE unit/platform/windows/test_dualsense_usbip_gamepad.cpp
     PRODUCT_SOURCES
         "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/platform/windows/dualsense_usbip_gamepad.cpp"
@@ -2142,8 +2159,9 @@ sunshine_register_component(NAME test_component_dualsense_usbip_gamepad TEST_SOU
         "${SUNSHINE_TEST_REPOSITORY_ROOT}/src/platform/windows/vhf_gamepad_policy.cpp"
         "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/driver/src/dualsense.cpp"
     INCLUDE_DIRECTORIES ${_dualsense_protocol_test_adapter}
-        "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/include"
-    LINK_LIBRARIES nlohmann_json::nlohmann_json Boost::log Boost::process Boost::format sunshine_test_moonlight_headers Threads::Threads)
+        "${SUNSHINE_TEST_REPOSITORY_ROOT}/third-party/libvirtualgamepad/include" ${FFMPEG_INCLUDE_DIRS}
+    LINK_LIBRARIES nlohmann_json::nlohmann_json Boost::log Boost::process Boost::format sunshine_test_moonlight_headers Threads::Threads
+        ${SUNSHINE_TEST_SOCKET_LIBRARIES})
 if(TARGET test_component_dualsense_usbip_gamepad)
     set_tests_properties(test_component_dualsense_usbip_gamepad PROPERTIES TIMEOUT 30)
 endif()

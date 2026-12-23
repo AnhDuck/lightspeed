@@ -181,7 +181,8 @@ test('an in-flight recovery cannot be cancelled or submitted twice', async ({ pa
   ).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeVisible();
-  expect(count).toBe(1);
+  await expect.poll(() => count).toBe(1);     // the button changes a moment before the request arrives
   finish?.();
   await expect(page.getByRole('status')).toContainText('a physical monitor is active');
+  expect(count).toBe(1);
 });
