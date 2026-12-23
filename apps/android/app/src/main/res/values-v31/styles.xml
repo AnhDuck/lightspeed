@@ -1,0 +1,7 @@
+<resources>
+    <!-- Android 12 and later put a launch screen over the app when its icon is tapped, and keep it over a live picture until
+         their own animation ends. They leave it out for see-through windows. PcView turns itself solid as soon as it starts. -->
+    <style name="PcListTheme" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+</resources>

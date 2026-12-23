@@ -1,0 +1,502 @@
+by itself: absoluteMouseMode = false
+by itself: alignDisplayTopCenter = false
+by itself: analogStickForScrolling = RIGHT
+by itself: audioConfiguration = null
+by itself: autoInvertVideoResolution = true
+by itself: autoOrientation = false
+by itself: backAsGuide = false
+by itself: backAsMeta = false
+by itself: balance_shift = 0.5
+by itself: bindAllUsb = false
+by itself: bitrate = 10000
+by itself: convergence_ratio = 0.5
+by itself: customRefreshRate = null
+by itself: customResolution = null
+by itself: deadzonePercentage = 5
+by itself: disableDefaultExtraKeys = false
+by itself: disableWarnings = false
+by itself: enableAudioFx = false
+by itself: enableBackMenu = true
+by itself: enableBatteryReport = true
+by itself: enableCommitText = false
+by itself: enableDeviceRumble = false
+by itself: enableFloatingButton = false
+by itself: enableFullExDisplay = false
+by itself: enableHdr = false
+by itself: enableJoyConFix = false
+by itself: enableKeyboard = false
+by itself: enableKeyboardSquare = false
+by itself: enableKeyboardVibrate = false
+by itself: enableLatencyToast = false
+by itself: enableMouseLocalCursor = false
+by itself: enableMultiTouchGestures = false
+by itself: enableMultiTouchScreen = true
+by itself: enableNewAnalogStick = false
+by itself: enableNewAnalogStickOpacity = 20
+by itself: enableOnScreenStyleOfficial = false
+by itself: enablePerfLogging = false
+by itself: enablePerfOverlay = false
+by itself: enablePerfOverlayBottom = false
+by itself: enablePerfOverlayLite = false
+by itself: enablePerfOverlayLiteDialog = false
+by itself: enablePip = false
+by itself: enableRumble = true
+by itself: enableSops = true
+by itself: enableTouchSensitivity = false
+by itself: enableUltraLowLatency = false
+by itself: enforceDisplayMode = false
+by itself: experimentalInterface = false
+by itself: flipFaceButtons = false
+by itself: followFocus = false
+by itself: forceMotionSensorsFallbackToDevice = false
+by itself: forceQwerty = true
+by itself: forceTightThresholds = false
+by itself: fps = 60.0
+by itself: framePacing = 0
+by itself: framePacingWarpFactor = 0
+by itself: fullRange = false
+by itself: fullScreen = true
+by itself: gamepadMotionSensors = true
+by itself: gamepadMotionSensorsFallbackToDevice = false
+by itself: gamepadTouchpadAsMouse = false
+by itself: height = 720
+by itself: hideClipboardContent = true
+by itself: hideOSCWhenHasGamepad = true
+by itself: ignoreSynthEvents = false
+by itself: language = default
+by itself: meteredBitrate = 2500
+by itself: mouseEmulation = true
+by itself: mouseNavButtons = false
+by itself: multiController = true
+by itself: onlyL3R3 = false
+by itself: onscreenController = false
+by itself: onscreenKeyboardAlignMode = center
+by itself: onscreenKeyboardAutoFitDisabled = false
+by itself: onscreenKeyboardHeight = 200
+by itself: onscreenKeyboardWidth = 1000
+by itself: oscKeyboardOpacity = 90
+by itself: oscOpacity = 90
+by itself: panOffsetX = 0.0
+by itself: panOffsetY = 0.0
+by itself: parallax_depth = 0.5
+by itself: playHostAudio = false
+by itself: preferLowerDelays = false
+by itself: preventPacketLoss = false
+by itself: reduceRefreshRate = false
+by itself: rememberMouseMode = false
+by itself: rememberZoomPan = false
+by itself: renderMode = 0
+by itself: resolutionScaleFactor = 100
+by itself: resumeWithoutConfirm = false
+by itself: rightAltAsMeta = false
+by itself: showGuideButton = true
+by itself: showOverlayZoomToggleButton = false
+by itself: smallIconMode = true
+by itself: smartClipboardSync = false
+by itself: smartClipboardSyncToast = true
+by itself: stickyModifierKey = true
+by itself: touchPadSensitivity = 100
+by itself: touchPadYSensitity = 100
+by itself: touchSensitivityGlobal = false
+by itself: touchSensitivityRotationAuto = true
+by itself: touchSensitivityX = 100
+by itself: touchSensitivityY = 100
+by itself: touchscreenTrackpad = false
+by itself: trackpadDragDropThreshold = 250
+by itself: trackpadDragDropVibration = false
+by itself: trackpadSensitivityX = 100
+by itself: trackpadSensitivityY = 100
+by itself: trackpadSwapAxis = false
+by itself: unlockFps = false
+by itself: usbDriver = true
+by itself: useVirtualDisplay = false
+by itself: vibrateFallbackToDevice = false
+by itself: vibrateFallbackToDeviceStrength = 100
+by itself: vibrateOsc = true
+by itself: videoFormat = AUTO
+by itself: videoScaleMode = FIT
+by itself: width = 1280
+by itself: zoomScale = 1.0
+CheckBoxPreference checkbox_experimental_interface, default false
+    true: experimentalInterface=true followFocus=true
+    false:
+CheckBoxPreference checkbox_open_last_desktop, default true
+    true:
+    false:
+CheckBoxPreference checkbox_follow_focus, default true
+    true:
+    false:
+ListPreference list_resolution, default 1280x720
+    640x360: bitrate=2000 height=360 meteredBitrate=500 width=640
+    854x480: bitrate=4000 height=480 meteredBitrate=1000 width=854
+    1280x720:
+    1920x1080: bitrate=20000 height=1080 meteredBitrate=5000 width=1920
+    2560x1440: bitrate=40000 height=1440 meteredBitrate=10000 width=2560
+    3840x2160: bitrate=80000 height=2160 meteredBitrate=20000 width=3840
+ListPreference list_fps, default 60
+    30: bitrate=5000 fps=30.0 meteredBitrate=1250
+    60:
+    90: bitrate=12000 fps=90.0 meteredBitrate=3000
+    120: bitrate=14000 fps=120.0 meteredBitrate=3500
+SeekBarPreference seekbar_bitrate_kbps, default null
+    37: bitrate=37 meteredBitrate=9
+SeekBarPreference seekbar_metered_bitrate_kbps, default null
+    37: meteredBitrate=37
+ListPreference frame_pacing, default latency
+    warp2: framePacingWarpFactor=4
+    warp: framePacingWarpFactor=2
+    latency:
+    balanced: framePacing=1
+    cap-fps: framePacing=2
+    smoothness: framePacing=3
+CheckBoxPreference pref_low_latency_frame_balance, default false
+    true: preferLowerDelays=true
+    false:
+CheckBoxPreference checkbox_ultra_low_latency, default false
+    true: enableUltraLowLatency=true
+    false:
+CheckBoxPreference checkbox_forceTightThresholds, default false
+    true:
+    false:
+CheckBoxPreference checkbox_use_virtual_display, default false
+    true: useVirtualDisplay=true
+    false:
+CheckBoxPreference checkbox_auto_orientation, default false
+    true: autoOrientation=true
+    false:
+CheckBoxPreference checkbox_auto_invert_video_resolution, default true
+    true:
+    false: autoInvertVideoResolution=false
+CheckBoxPreference checkbox_enable_view_top_center, default false
+    true: alignDisplayTopCenter=true
+    false:
+SeekBarPreference seekbar_resolution_scale_factor, default 100
+    37: resolutionScaleFactor=37
+ListPreference list_video_scale_mode, default fit
+    fit:
+    fill: videoScaleMode=FILL
+    stretch: videoScaleMode=STRETCH
+EditTextPreference edit_diy_w_h, default 1920x1080
+    1234x567: customResolution=1234x567
+    47: customResolution=47
+EditTextPreference edit_diy_bitrate, default 20
+    1234x567:
+    47:
+EditTextPreference custom_refresh_rate, default 59.94
+    1234x567: customRefreshRate=1234x567
+    47: customRefreshRate=47
+CheckBoxPreference checkbox_enforce_display_mode, default false
+    true: enforceDisplayMode=true
+    false:
+ListPreference render_mode_list, default 0
+    0:
+    1: renderMode=1
+    2: renderMode=2
+SeekBarPreference parallax_depth, default 50
+    37: parallax_depth=0.37
+SeekBarPreference convergence_ratio, default 50
+    37: convergence_ratio=0.37
+SeekBarPreference balance_shift, default 50
+    37: balance_shift=0.37
+CheckBoxPreference checkbox_enable_hdr, default false
+    true: enableHdr=true
+    false:
+CheckBoxPreference checkbox_enable_fullexdisplay, default false
+    true: enableFullExDisplay=true
+    false:
+ListPreference list_audio_config, default 2
+    2:
+    51:
+    71:
+CheckBoxPreference checkbox_enable_audiofx, default false
+    true: enableAudioFx=true
+    false:
+SeekBarPreference seekbar_deadzone, default 5
+    37: deadzonePercentage=37
+CheckBoxPreference checkbox_multi_controller, default true
+    true:
+    false: multiController=false
+CheckBoxPreference checkbox_usb_driver, default true
+    true:
+    false: usbDriver=false
+CheckBoxPreference checkbox_usb_bind_all, default false
+    true: bindAllUsb=true
+    false:
+CheckBoxPreference checkbox_mouse_emulation, default true
+    true:
+    false: mouseEmulation=false
+ListPreference analog_scrolling, default right
+    none: analogStickForScrolling=NONE
+    right:
+    left: analogStickForScrolling=LEFT
+CheckBoxPreference checkbox_flip_face_buttons, default false
+    true: flipFaceButtons=true
+    false:
+CheckBoxPreference checkbox_gamepad_touchpad_as_mouse, default false
+    true: gamepadTouchpadAsMouse=true
+    false:
+CheckBoxPreference checkbox_gamepad_motion_sensors, default true
+    true:
+    false: gamepadMotionSensors=false
+CheckBoxPreference checkbox_gamepad_motion_fallback, default false
+    true: gamepadMotionSensorsFallbackToDevice=true
+    false:
+CheckBoxPreference checkbox_force_device_motion, default false
+    true: forceMotionSensorsFallbackToDevice=true
+    false:
+CheckBoxPreference checkbox_enable_joyconfix, default false
+    true:
+    false:
+CheckBoxPreference checkbox_gamepad_enable_battery_report, default true
+    true:
+    false: enableBatteryReport=false
+CheckBoxPreference checkbox_enable_rumble, default true
+    true:
+    false: enableRumble=false
+CheckBoxPreference checkbox_vibrate_fallback, default false
+    true: vibrateFallbackToDevice=true
+    false:
+CheckBoxPreference checkbox_enable_device_rumble, default false
+    true: enableDeviceRumble=true
+    false:
+SeekBarPreference seekbar_vibrate_fallback_strength, default 100
+    37: vibrateFallbackToDeviceStrength=37
+ListPreference mouse_mode_list, default 0
+    0:
+    1: enableMultiTouchScreen=false
+    2: enableMultiTouchScreen=false touchscreenTrackpad=true
+    3: enableMultiTouchScreen=false touchscreenTrackpad=true
+    4: enableMultiTouchScreen=false
+    5: enableMultiTouchScreen=false
+CheckBoxPreference checkbox_remember_mouse_mode, default false
+    true: rememberMouseMode=true
+    false:
+CheckBoxPreference checkbox_mouse_local_cursor, default false
+    true: enableMouseLocalCursor=true
+    false:
+CheckBoxPreference checkbox_multi_touch_gestures, default false
+    true: enableMultiTouchGestures=true
+    false:
+CheckBoxPreference checkbox_mouse_nav_buttons, default false
+    true: mouseNavButtons=true
+    false:
+CheckBoxPreference checkbox_absolute_mouse_mode, default false
+    true: absoluteMouseMode=true
+    false:
+SeekBarPreference seekbar_trackpad_sensitivity_x, default 100
+    37: trackpadSensitivityX=37
+SeekBarPreference seekbar_trackpad_sensitivity_y, default 100
+    37: trackpadSensitivityY=37
+CheckBoxPreference checkbox_trackpad_drag_drop_vibration, default false
+    true: trackpadDragDropVibration=true
+    false:
+SeekBarPreference seekbar_trackpad_drag_drop_threshold, default 250
+    37: trackpadDragDropThreshold=37
+CheckBoxPreference checkbox_trackpad_swap_axis, default false
+    true: trackpadSwapAxis=true
+    false:
+CheckBoxPreference checkbox_force_qwerty, default true
+    true:
+    false: forceQwerty=false
+CheckBoxPreference checkbox_back_as_meta, default false
+    true: backAsMeta=true
+    false:
+CheckBoxPreference checkbox_right_alt_as_meta, default false
+    true: rightAltAsMeta=true
+    false:
+CheckBoxPreference checkbox_back_as_guide, default false
+    true: backAsGuide=true
+    false:
+CheckBoxPreference checkbox_ignore_synth_events, default false
+    true: ignoreSynthEvents=true
+    false:
+CheckBoxPreference checkbox_enable_commit_text, default false
+    true: enableCommitText=true
+    false:
+CheckBoxPreference checkbox_enable_sops, default true
+    true:
+    false: enableSops=false
+CheckBoxPreference checkbox_host_audio, default false
+    true: playHostAudio=true
+    false:
+CheckBoxPreference checkbox_smart_clipboard_sync, default false
+    true: smartClipboardSync=true
+    false:
+CheckBoxPreference checkbox_smart_clipboard_sync_toast, default true
+    true:
+    false: smartClipboardSyncToast=false
+CheckBoxPreference checkbox_hide_clipboard_content, default true
+    true:
+    false: hideClipboardContent=false
+CheckBoxPreference checkbox_resume_without_confirm, default false
+    true: resumeWithoutConfirm=true
+    false:
+CheckBoxPreference checkbox_enable_quit_dialog, default true
+    true:
+    false: enableBackMenu=false
+CheckBoxPreference checkbox_enable_floating_button, default false
+    true: enableFloatingButton=true
+    false:
+CheckBoxPreference checkbox_full_screen, default true
+    true:
+    false: fullScreen=false
+SeekBarPreference seekbar_keyboard_axi_opacity, default 90
+    37: oscKeyboardOpacity=37
+CheckBoxPreference onscreen_keyboard_autofit, default false
+    true: onscreenKeyboardAutoFitDisabled=true
+    false:
+SeekBarPreference seekbar_onscreen_keyboard_height, default 200
+    37: onscreenKeyboardHeight=37
+SeekBarPreference seekbar_onscreen_keyboard_width, default 1000
+    37: onscreenKeyboardWidth=37
+ListPreference list_onscreen_keyboard_align_mode, default center
+    left: onscreenKeyboardAlignMode=left
+    center:
+    right: onscreenKeyboardAlignMode=right
+CheckBoxPreference checkbox_enable_sticky_modifier_key_virtual_keyboard, default true
+    true:
+    false: stickyModifierKey=false
+CheckBoxPreference checkbox_disable_warnings, default false
+    true: disableWarnings=true
+    false:
+CheckBoxPreference checkbox_show_overlay_zoom_toggle_button, default false
+    true: showOverlayZoomToggleButton=true
+    false:
+CheckBoxPreference checkbox_remember_zoom_pan, default false
+    true: rememberZoomPan=true
+    false:
+CheckBoxPreference checkbox_enable_post_stream_toast, default false
+    true: enableLatencyToast=true
+    false:
+SmallIconCheckboxPreference checkbox_small_icon_mode, default null
+    true:
+    false: smallIconMode=false
+CheckBoxPreference checkbox_enable_pip, default false
+    true: enablePip=true
+    false:
+CheckBoxPreference checkbox_show_onscreen_controls, default false
+    true: onscreenController=true
+    false:
+CheckBoxPreference checkbox_hide_osc_when_has_gamepad, default true
+    true:
+    false: hideOSCWhenHasGamepad=false
+CheckBoxPreference checkbox_onscreen_style_official, default false
+    true: enableOnScreenStyleOfficial=true
+    false:
+CheckBoxPreference checkbox_vibrate_osc, default true
+    true:
+    false: vibrateOsc=false
+CheckBoxPreference checkbox_only_show_L3R3, default false
+    true: onlyL3R3=true
+    false:
+CheckBoxPreference checkbox_show_guide_button, default true
+    true:
+    false: showGuideButton=false
+SeekBarPreference seekbar_osc_opacity, default 90
+    37: oscOpacity=37
+CheckBoxPreference checkbox_enable_analog_stick_new, default false
+    true: enableNewAnalogStick=true
+    false:
+SeekBarPreference seekbar_osc_free_analog_stick_opacity, default 20
+    37: enableNewAnalogStickOpacity=37
+ConfirmDeleteOscPreference option_reset_osc_preference, default null
+CheckBoxPreference checkbox_enable_keyboard, default false
+    true: enableKeyboard=true
+    false:
+CheckBoxPreference checkbox_enable_clear_default_special_button, default false
+    true: disableDefaultExtraKeys=true
+    false:
+CheckBoxPreference checkbox_vibrate_keyboard, default false
+    true: enableKeyboardVibrate=true
+    false:
+ListPreference keyboard_axi_list, default OSC_Keyboard
+    OSC_Keyboard:
+    OSC_Keyboard_2:
+    OSC_Keyboard_3:
+    OSC_Keyboard_4:
+    OSC_Keyboard_5:
+CheckBoxPreference checkbox_enable_keyboard_square, default false
+    true: enableKeyboardSquare=true
+    false:
+ConfirmDeleteKeyboardPreference option_reset_osc, default null
+Preference import_keyboard_file, default null
+Preference export_keyboard_file, default null
+CheckBoxPreference checkbox_enable_touch_sensitivity, default false
+    true: enableTouchSensitivity=true
+    false:
+CheckBoxPreference checkbox_enable_global_touch_sensitivity, default false
+    true: touchSensitivityGlobal=true
+    false:
+CheckBoxPreference checkbox_enable_touch_sensitivity_rotation_auto, default true
+    true:
+    false: touchSensitivityRotationAuto=false
+SeekBarPreference seekbar_touch_sensitivity_opacity_x, default 100
+    37: touchSensitivityX=37
+SeekBarPreference seekbar_touch_sensitivity_opacity_y, default 100
+    37: touchSensitivityY=37
+SeekBarPreference seekbar_touchpad_sensitivity_opacity, default 100
+    37: touchPadSensitivity=37
+SeekBarPreference seekbar_touchpad_sensitivity_y_opacity, default 100
+    37: touchPadYSensitity=37
+CheckBoxPreference checkbox_enable_perf_overlay, default false
+    true: enablePerfOverlay=true
+    false:
+CheckBoxPreference checkbox_enable_perf_overlay_lite, default false
+    true: enablePerfOverlayLite=true
+    false:
+CheckBoxPreference checkbox_enable_perf_overlay_lite_dialog, default false
+    true: enablePerfOverlayLiteDialog=true
+    false:
+CheckBoxPreference checkbox_enable_perf_overlay_bottom, default false
+    true: enablePerfOverlayBottom=true
+    false:
+CheckBoxPreference checkbox_enable_perf_logging, default false
+    true: enablePerfLogging=true
+    false:
+Preference share_performance_logs, default null
+ListPreference video_format, default auto
+    auto:
+    forceav1: videoFormat=FORCE_AV1
+    forceh265: videoFormat=FORCE_HEVC
+    neverh265: videoFormat=FORCE_H264
+CheckBoxPreference checkbox_unlock_fps, default false
+    true: unlockFps=true
+    false:
+CheckBoxPreference checkbox_reduce_refresh_rate, default false
+    true: reduceRefreshRate=true
+    false:
+CheckBoxPreference checkbox_full_range, default false
+    true: fullRange=true
+    false:
+CheckBoxPreference checkbox_prevent_packet_loss, default false
+    true: preventPacketLoss=true
+    false:
+LanguagePreference list_languages, default default
+    default:
+    en: language=en
+    it: language=it
+    ja: language=ja
+    ru: language=ru
+    nl: language=nl
+    zh-CN: language=zh-CN
+    zh-TW: language=zh-TW
+    ko: language=ko
+    es: language=es
+    fr: language=fr
+    de: language=de
+    ro: language=ro
+    uk: language=uk
+    nb-NO: language=nb-NO
+    vi: language=vi
+    hu: language=hu
+    el: language=el
+    pt-BR: language=pt-BR
+    cs: language=cs
+    iw: language=iw
+    sv: language=sv
+    in: language=in
+Preference import_special_button_file, default null
+WebLauncherPreference option_help_custom_keys, default null
+Preference pref_debug_info, default null
+WebLauncherPreference option_software_release, default null
+WebLauncherPreference option_follow_update, default null

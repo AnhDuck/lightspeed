@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Non-root application name -->
+    <!-- FIXME: We should set extractNativeLibs=false but this breaks installation on the Fire TV 3 -->
+    <!-- Never a game: Google Play services lays an invisible window over every game for its first two seconds, and it
+         takes all touches, so the first tap after opening was lost -->
+    <application android:label="@string/app_label"
+        android:isGame="false"
+        android:appCategory="productivity"
+        tools:targetApi="o" />
+</manifest>

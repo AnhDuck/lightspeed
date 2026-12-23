@@ -1,0 +1,108 @@
+# Builds and tests LightSpeed on GitHub's computers, with the same commands as at home. Free only while the project is public,
+# so in a private copy nothing runs. It has no passwords or keys: the app made here isn't signed and is only for trying out.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pc:
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: program
+            command: host --release
+          - part: tests
+            command: host-tests
+    name: PC ${{ matrix.part }}
+    runs-on: windows-2025
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: msys2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e  # v2.35.0
+        with:
+          msystem: UCRT64
+          pacboy: >-
+            toolchain:p cmake:p ninja:p ccache:p boost:p openssl:p curl-winssl:p opus:p miniupnpc:p nlohmann-json:p cppwinrt:p
+            MinHook:p libvpl:p shaderc:p vulkan-headers:p libjpeg-turbo:p libpng:p libwebp:p unifdef:p
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '26'
+      # What was compiled before, by content: only changed files are compiled again
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/scratch/ls-build/ccache
+            ~/scratch/ls-build/web-pages
+          key: pc-${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: pc-${{ matrix.part }}-
+      - name: Build
+        run: python tools/build.py ${{ matrix.command }}
+        env:
+          LS_MSYS: ${{ steps.msys2.outputs.msys2-location }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: always()
+        with:
+          path: |
+            ~/scratch/ls-build/ccache
+            ~/scratch/ls-build/web-pages
+          key: pc-${{ matrix.part }}-${{ github.run_id }}
+      - name: Make the download
+        if: matrix.part == 'program'
+        run: python tools/package.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: matrix.part == 'program'
+        with:
+          name: LightSpeed-PC
+          path: ~/scratch/ls-build/package/LightSpeed-PC.zip
+          retention-days: 7
+      - name: Test the settings pages
+        if: matrix.part == 'program'
+        run: python tools/test_pages.py
+
+  app:
+    if: ${{ !github.event.repository.private }}
+    name: Android app
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Tests
+        run: python tools/build.py android --test '*Test'
+        env:
+          LS_JAVA_HOME: ${{ steps.java.outputs.path }}
+      - name: Build
+        run: python tools/build.py android --release --no-install
+        env:
+          LS_JAVA_HOME: ${{ steps.java.outputs.path }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: LightSpeed-app-unsigned
+          path: apps/android/app/build/outputs/apk/**/*.apk
+          retention-days: 7

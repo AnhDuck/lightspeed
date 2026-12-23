@@ -1,0 +1,4 @@
+__pycache__/
+*.log
+.codex-research/
+.impeccable/hook.cache.json
