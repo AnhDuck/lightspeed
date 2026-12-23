@@ -3879,7 +3879,6 @@ namespace video {
     return result;
   }
 
-#ifdef SUNSHINE_ENABLE_NV_TRUEHDR
   /**
    * @brief Synthesize Rec.2020/D65 HDR10 metadata for an RTX HDR (SDR->HDR) stream.
    *
@@ -3901,7 +3900,6 @@ namespace video {
     m.maxFrameAverageLightLevel = safe_peak_nits / 4;  // nits
     return m;
   }
-#endif
 
   // Raise hdr_info unless it matches what this session last raised. Some clients
   // (moonlight-xbox) perform a full HDMI display mode-set for every HDR mode message,

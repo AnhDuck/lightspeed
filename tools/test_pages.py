@@ -10,6 +10,7 @@ import subprocess
 import sys
 import urllib.request
 import zipfile
+from concurrent import futures
 from pathlib import Path
 
 import web_pages
@@ -42,13 +43,16 @@ def browser():
 
 
 def main():
-    if not (npm := web_pages.packages(WEB)):
+    some = sys.argv[1:]
+    # The type check below reads the old interface's files too, and those need their own packages
+    with futures.ThreadPoolExecutor() as both:
+        npm, *others = both.map(web_pages.packages, [WEB] if some else [WEB, WEB.with_name("web-legacy")])
+    if not npm or not all(others):
         sys.exit("The page tests need Node.js with npm, and the packages it installs")
     browser()
     if spent:
         spent.start("page tests")
     npx = "npx.cmd" if os.name == "nt" else "npx"
-    some = sys.argv[1:]
     # Beside each other. The second checks the types in the tests themselves, which Playwright doesn't
     checks = [] if some else [subprocess.Popen([npm, *what], cwd=WEB) for what in
                               (["run", "--silent", "test:unit"], ["exec", "--no", "--", "vue-tsc", "--noEmit", "-p", "tsconfig.app.json"])]

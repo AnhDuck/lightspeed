@@ -744,7 +744,7 @@ function run_step_build() {
   echo "Running step: Build"
 
   # Build the project
-  ninja -C "build" -j"${num_processors}"
+  ninja -C "build" -k 0 -j"${num_processors}"  # -k 0: every error at once, not one a run
   return 0
 }
 
