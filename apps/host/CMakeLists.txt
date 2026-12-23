@@ -73,6 +73,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # set version info for this build
 include(${CMAKE_MODULE_PATH}/prep/build_version.cmake)
+# tools/build.py hands its version over; an existing build folder must notice a new one
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/lightspeed-version.txt")
 
 # cmake build flags
 include(${CMAKE_MODULE_PATH}/prep/options.cmake)

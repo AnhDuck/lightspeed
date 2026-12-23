@@ -36,8 +36,8 @@ android {
         minSdk 21
         targetSdk 34
 
-        versionName "20.2.6"
-        versionCode = 57
+        versionName file("$rootDir/../host/lightspeed-version.txt").text.trim()      // the same as the PC program's
+        versionCode = 57        // Android's own count, never shown; it must never go down. tools/check_version.py guards both
 
         // Generate native debug symbols to allow Google Play to symbolicate our native crashes
         ndk.debugSymbolLevel = 'FULL'

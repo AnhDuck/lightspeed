@@ -23,12 +23,12 @@ jobs:
         working-directory: apps/host
     env:
       BRANCH: main
-      BUILD_VERSION: 2.18.9
       COMMIT: lightspeed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - run: echo "BUILD_VERSION=$(cat lightspeed-version.txt)" >> "$GITHUB_ENV"
       - name: What it needs
         run: bash scripts/linux_build.sh --step=deps --skip-cuda --skip-cleanup
       - name: Set up

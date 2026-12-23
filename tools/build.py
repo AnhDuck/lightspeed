@@ -66,7 +66,7 @@ HOST_SCRIPT = """
 set -e
 # RELEASE_DATE is compiled into every file, so a changing one would rebuild everything each time
 export RELEASE_DATE=2026-12-22T01:39:02Z
-export BUILD_VERSION=2.18.9 BRANCH=main COMMIT=lightspeed PROCESSOR_ARCHITECTURE=AMD64 PROGRAMFILES='C:/Program Files'
+export BUILD_VERSION={version} BRANCH=main COMMIT=lightspeed PROCESSOR_ARCHITECTURE=AMD64 PROGRAMFILES='C:/Program Files'
 # DEPEND: goes by the list of headers the compiler writes anyway, instead of first reading them all itself (10 of 32 s, n = 1)
 export CCACHE_DIR='{cache}' CCACHE_MAXSIZE=5G CCACHE_BASEDIR='{out}' CCACHE_DEPEND=1 {cache_options}
 {upgrade}[ -f '{out}/build.ninja' ] || cmake -G Ninja -S '{source}' -B '{out}' \
@@ -200,7 +200,8 @@ def build_host(target, out=None, folder="apps/host", options=HOST_OPTIONS):
         if cache.exists() and (npm and (out / "npm.cmd").as_posix() not in cache.read_text(encoding="utf-8") or page_files_differ(out, source)):
             upgrade = f"cmake {npm} '{out.as_posix()}'\n"       # the first is a folder from before 2026-12-23
     target = re.sub(r"(\S+)\^", lambda m: f"{(source / m[1]).as_posix()}^" if (source / m[1]).exists() else m[0], target)
-    return run_in_msys(HOST_SCRIPT.format(out=out.as_posix(), source=source.as_posix(), target=target,
+    version = (ROOT / "apps/host/lightspeed-version.txt").read_text().strip()
+    return run_in_msys(HOST_SCRIPT.format(out=out.as_posix(), source=source.as_posix(), target=target, version=version,
                                           options=options, cache=(BUILDS / "ccache").as_posix(),
                                           upgrade=upgrade, cache_options=cache_options, jobs=jobs))
 
