@@ -84,7 +84,9 @@ def packages(app, log=None):
 def main():
     npm, store, args = sys.argv[1], Path(sys.argv[2]), sys.argv[3:]
     app = Path.cwd().resolve()      # not through the link in the build folder: Vite then takes its own files for someone else's
-    run = lambda: subprocess.run([npm, *args], cwd=app).returncode
+    # What npm starts looks for node on the search path, and MSYS2 leaves Windows' own folders out of that
+    env = {**os.environ, "PATH": str(Path(npm).parent) + os.pathsep + os.environ["PATH"]}
+    run = lambda: subprocess.run([npm, *args], cwd=app, env=env).returncode
     if app.name not in OUTPUT or args[0] != "ci" and args != ["run", "build"]:
         return run()
     node = node_version(npm)
@@ -103,7 +105,7 @@ def main():
     out = Path(os.environ[OUTPUT[app.name]])
     if (kept / "index.html").exists():
         if checked and not checked.exists():
-            if code := subprocess.run([npm, "exec", "--no", "--", "vue-tsc", "--noEmit", "-p", "tsconfig.app.json"], cwd=app).returncode:
+            if code := subprocess.run([npm, "exec", "--no", "--", "vue-tsc", "--noEmit", "-p", "tsconfig.app.json"], cwd=app, env=env).returncode:
                 return code
             checked.touch()
             print(f"{app.name}: only the tests changed; their types are checked", flush=True)
