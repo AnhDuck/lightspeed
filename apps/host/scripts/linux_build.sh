@@ -324,22 +324,26 @@ function add_debian_based_deps() {
     "g++-${gcc_version}"
     "git"
     "graphviz"
+    "libarchive-tools"  # bsdtar, for the installer tests
     "libayatana-appindicator3-dev"
     "libcap-dev"  # KMS
     "libcurl4-openssl-dev"
     "libdrm-dev"  # KMS
     "libevdev-dev"
     "libgbm-dev"
+    "libjpeg-dev"  # Steam and Lutris artwork
     "libminiupnpc-dev"
     "libnotify-dev"
     "libnuma-dev"
     "libopus-dev"
     "libpipewire-0.3-dev"
+    "libpng-dev"  # Steam and Lutris artwork
     "libpulse-dev"
     "libssl-dev"
     "libsystemd-dev"
     "libudev-dev"
     "libwayland-dev"  # Wayland
+    "libwebp-dev"  # Steam and Lutris artwork
     "libx11-dev"  # X11
     "libxcb-shm0-dev"  # X11
     "libxcb-xfixes0-dev"  # X11

@@ -49,6 +49,7 @@ tuple_macro = between(utility, "#define TUPLE_2D_REF(", "#define TUPLE_3D(")
 state = between(config, "    hardware_metrics_config_t g_hardware_metrics_config;", "\n\n")
 getter = function(config, "  hardware_metrics_settings_t get_hardware_metrics_settings() {")
 reset = function(config, "    void reset_runtime_config_to_defaults() {")
+settings_generation = between(config, "  static std::atomic<std::uint32_t> g_settings_generation", "\n") + "\n"
 entry = between(config, "  void apply_config(std::unordered_map<std::string, std::string> &&vars) {", "    nv::normalize_split_encode_alias(vars);")
 parser = between(config, '    bool_f(vars, "hardware_metrics",', '    bool_f(vars, "realtime_stats_enabled",')
 publication = between(config, "    g_hardware_metrics_config.publish(", "\n") + "\n"
@@ -68,6 +69,7 @@ advertised = between(metrics, "  bool advertised(access_t access)", "  nlohmann:
 query = function(metrics, "  response_t query(")
 route_query = function(nvhttp, "    void hardware_metrics_query(")
 helpers = (between(config, "  void string_f(", "  template<typename T, typename F>") +
+           function(config, "  static bool is_number(") +
            between(config, "  void int_f(std::unordered_map<std::string, std::string> &vars, const std::string &name, int &input) {", "  void int_f(std::unordered_map<std::string, std::string> &vars, const std::string &name, ::std::optional<int>") +
            between(config, "  void int_between_f(", "  void double_f("))
 
@@ -95,6 +97,8 @@ namespace util {
 ''' + utility_helpers + r'''
 }
 using namespace std::literals;
+struct logger_t { template<class T> logger_t &operator<<(const T &) { return *this; } };
+#define BOOST_LOG(level) logger_t {}
 std::function<void(int)> apply_test_hook = [](int) {};
 namespace display_transition { using before_mutation_f = std::function<void()>; }
 namespace proc::catalog { struct config_apply_scope { ~config_apply_scope() {} }; }
@@ -111,7 +115,7 @@ const sunshine_t default_sunshine;
 int video, audio, stream, input, frame_limiter, rtss, lossless_scaling;
 constexpr int default_video = 0, default_audio = 0, default_stream = 0,
   default_input = 0, default_frame_limiter = 0, default_rtss = 0, default_lossless_scaling = 0;
-''' + reset + helpers + entry + r'''
+''' + reset + helpers + settings_generation + entry + r'''
   apply_test_hook(1); // real reset is complete; old publication must survive
 ''' + parser + r'''
   apply_test_hook(2); // real fields parsed; remainder still pending

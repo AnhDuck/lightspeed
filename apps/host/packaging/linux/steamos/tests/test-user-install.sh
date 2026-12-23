@@ -29,7 +29,9 @@ install -d \
   "$test_root/payload/bin" \
   "$test_root/payload/share/vibepollo/web/v2" \
   "$test_root/runtime"
-install -m 0755 /usr/bin/env "$test_root/payload/bin/vibepollo"
+# A script instead of a copy: Ubuntu 26.04's env is part of a program that won't run under another name.
+printf '#!/bin/sh\nexec /usr/bin/env "$@"\n' > "$test_root/payload/bin/vibepollo"
+chmod 0755 "$test_root/payload/bin/vibepollo"
 touch "$test_root/payload/share/vibepollo/apps.json" \
   "$test_root/payload/share/vibepollo/web/index.html" \
   "$test_root/payload/share/vibepollo/web/v2/index.html"

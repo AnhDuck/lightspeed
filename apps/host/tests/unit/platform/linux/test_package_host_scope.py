@@ -36,7 +36,9 @@ with tempfile.TemporaryDirectory(prefix=f'{brand}-host-scope-') as temporary:
     assert run(proof, f'{names[1]}', fixture).returncode == 0
     # Capture actual immutable installed root-owned binaries as the two fixed
     # paths. This validates the production metadata/ancestry code without edits.
-    capture = functions.replace(paths[0], '/usr/bin/sleep').replace(paths[1], '/usr/bin/true')
+    # Only the public path may be a link, and Ubuntu 26.04 ships these commands as links.
+    real_true = str(pathlib.Path('/usr/bin/true').resolve())
+    capture = functions.replace(paths[0], '/usr/bin/sleep').replace(paths[1], real_true)
     # The executor maps immutable host files to nobody; redirect only that
     # ownership boundary while retaining actual inode, mode and ancestry checks.
     mapped_root_uid = pathlib.Path('/usr/bin/sleep').stat().st_uid
@@ -61,7 +63,10 @@ with tempfile.TemporaryDirectory(prefix=f'{brand}-host-scope-') as temporary:
     # The kernel process fixture uses a copied ELF inode. Its private metadata
     # record models the previously validated root snapshot; no process names or
     # argv are used by the actual proof. A distinct inode remains unrelated.
-    host_binary = fixture / 'legacy-host'
+    # It keeps the name sleep: Ubuntu 26.04 has one program for all basic commands,
+    # which picks the command from the file name.
+    host_binary = fixture / 'legacy-host/sleep'
+    host_binary.parent.mkdir()
     shutil.copyfile('/usr/bin/sleep', host_binary)
     host_binary.chmod(0o755)
     identity = host_binary.stat()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile actual RTSP clear/expiry/ANNOUNCE and host terminal callers.
 
-The entire ANNOUNCE parser, natural removal loop, expiry extraction/notification,
+The entire ANNOUNCE handler and parser, natural removal loop, expiry extraction/notification,
 WebRTC close body and terminal body are unmodified production fragments. Capture,
 peer, executor, socket and finalizer edges are controlled. The topology failure
 case links the actual topology coordinator. This is portable source composition,
@@ -43,7 +43,13 @@ fragments={
 'NOTIFY_EXPIRED':body(rtsp,'    void finalize_expired_launch_sessions(','    '),
 'RUN_STARTUP':body(rtsp,'    template<class Function>\n    void run_startup(','    '),
 'POST':body(rtsp,'    template<class Function>\n    void post(','    '),
-'ANNOUNCE':body(rtsp,'  bool cmd_announce(','  '),
+'ANNOUNCE':'\n'.join((
+    body(rtsp,'  void answer(const std::shared_ptr<socket_t> &socket,','  '),
+    body(rtsp,'  bool start_from_setup(','  '),
+    body(rtsp,'    struct setup_t {','    ')+';',
+    rtsp[rtsp.index('    std::mutex setups_mutex;'):rtsp.index('    /// Must match announceFingerprint()')],
+    body(rtsp,'    std::string fingerprint(','    '),
+    body(rtsp,'  bool cmd_announce(','  '))),
 'SNAPSHOT':body(rtsp,'  std::shared_ptr<launch_session_t> launch_session_t::clone_for_startup() const','  '),
 'CLOSE_WEBRTC':body(web,'  bool close_session(std::string_view id)','  '),
 'TERMINAL':body(nv,'  void terminate_all_streams_from_host(','  '),

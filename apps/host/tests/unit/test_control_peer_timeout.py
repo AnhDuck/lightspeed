@@ -47,6 +47,8 @@ hot_policy = between(http, "    bool can_hot_apply_during_session(", "\n  }  // 
 hot_entry = between(config, "  void apply_config_now(const display_transition::before_mutation_f &before_display_mutation) {", "    try {")
 hot_install = between(config, "      auto install_effective_configuration = [&] {", "        if (sunshine.session_history_enabled")
 default_stream = between(config, "    const stream_t default_stream =", "    const input_t default_input =")
+settings_generation = between(config, "  static std::atomic<std::uint32_t> g_settings_generation", "\n") + "\n"
+serviced_server = between(stream, "  static thread_local control_server_t *serviced_control_server", "\n") + "\n"
 reset = function(config, "    void reset_runtime_config_to_defaults() {")
 apply_entry = between(config, "  void apply_config(std::unordered_map<std::string, std::string> &&vars) {", "    nv::normalize_split_encode_alias(vars);")
 helpers = between(config, "  void string_f(", "  void string_restricted_f(")
@@ -98,7 +100,7 @@ constexpr int default_video = 0, default_audio = 0, default_input = 0,
 struct sunshine_t { std::string username, password, salt, config_file, cmd; } sunshine;
 const sunshine_t default_sunshine;
 ''' + reset + r'''
-''' + helpers + r'''
+''' + helpers + settings_generation + r'''
 // The production entry calls the full production reset before this option block.
 ''' + apply_entry + r'''
   apply_test_hook(1); // actual reset completed; timeout still local/default
@@ -183,7 +185,7 @@ struct control_server_t {
   void call(std::uint16_t, session_t *, std::string_view, bool) { ++callbacks; }
   void iterate(std::chrono::milliseconds timeout);
 };
-''' + iterate + r'''
+''' + serviced_server + iterate + r'''
 void reap_sessions(control_server_t *server, std::chrono::steady_clock::time_point now) {
   for (auto pos = server->_sessions->begin(); pos != server->_sessions->end();) {
     auto session = *pos;

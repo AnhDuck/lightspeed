@@ -13,7 +13,9 @@ trap 'rm -rf -- "$test_root"' EXIT
 mkdir -p "$test_root/fakebin" "$test_root/payload/bin" "$test_root/payload/share/vibepollo/web/v2"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 1 \
   -subj /CN=MigrationFixture -keyout "$test_root/client.key" -out "$test_root/client.pem" 2>/dev/null
-cp /usr/bin/env "$test_root/payload/bin/vibepollo"
+# A script instead of a copy: Ubuntu 26.04's env is part of a program that won't run under another name.
+printf '#!/bin/sh\nexec /usr/bin/env "$@"\n' > "$test_root/payload/bin/vibepollo"
+chmod 0755 "$test_root/payload/bin/vibepollo"
 touch "$test_root/payload/share/vibepollo/"{apps.json,web/index.html,web/v2/index.html}
 cat > "$test_root/fakebin/systemctl" <<'EOF'
 #!/usr/bin/env bash

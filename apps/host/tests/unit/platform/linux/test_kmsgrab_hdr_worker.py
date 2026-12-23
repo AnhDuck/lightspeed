@@ -27,6 +27,7 @@ PRELUDE = r'''
 #include "src/platform/linux/kmsgrab_hdr.h"
 #include "src/platform/linux/session_backend.h"
 #include "src/capture_recovery.h"
+#include "src/display_request.h"
 #include "src/input_geometry_policy.h"
 #include <algorithm>
 #include <cassert>
@@ -263,7 +264,7 @@ namespace video {
     enum class capture_selection_e { process_preferred, exact_output };
     bool should_log_display_retry(size_t) { return false; }
     bool may_apply_process_display_preference(capture_selection_e) { return false; }
-    std::optional<std::string> select_manual_display_output(capture_selection_e,int,const std::vector<std::string>&) { return {}; }
+    std::optional<std::string> select_manual_display_output(capture_selection_e,const display_request_t&,const std::vector<std::string>&) { return {}; }
     std::optional<int> resolve_display_output(const std::string&, const std::vector<std::string>&) { return {}; }
   }
   auto await_capture_config(auto&,auto&,auto) { return std::optional<config_t>(test_config); }
@@ -296,8 +297,8 @@ namespace sync_util {
   };
 }
 namespace mail {
-  struct event_t { uint64_t generation(){return 0;} std::optional<int> view_if_newer(uint64_t&){return {};} };
-  struct man_t { template<class T> auto event(int) { return std::make_shared<event_t>(); } };
+  template<class T> struct event_t { uint64_t generation(){return 0;} std::optional<T> view_if_newer(uint64_t&){return {};} };
+  struct man_t { template<class T> auto event(int) { return std::make_shared<event_t<T>>(); } };
   auto man=std::make_shared<man_t>(); int switch_display{};
 }
 namespace proc { struct proc_t { std::string display_name; }; inline proc_t proc; }

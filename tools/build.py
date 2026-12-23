@@ -10,7 +10,7 @@
   python tools/build.py host-tests [name]    # build and run the PC program's unit tests, all or the matching ones
 
 The release builds and all tests of a kind belong on GitHub's computers: python tools/ci.py. Here they need --here and the reason,
-such as --here "to race it": installing something on our own devices or measuring it.
+such as --here "to race it": installing something on our own devices or measuring it. Any other build stops after MINUTES_HERE.
 
 Every build runs inside a Windows job object, so these hold whatever the build tools try:
   * the whole build together can never use more than MEMORY_LIMIT_GB
@@ -38,6 +38,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -51,6 +52,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parent.parent
 MEMORY_LIMIT_GB = 5
+MINUTES_HERE = 8            # GitHub makes and tests everything in about 7
 ON_GITHUB = os.environ.get("GITHUB_ACTIONS") == "true"      # nobody works on those computers: all 4 cores and 16 GB are for this
 MSYS = os.environ.get("LS_MSYS", (Path.home() / "scratch/ls-msys/msys64").as_posix())
 BUILDS = Path.home() / "scratch/ls-build"
@@ -88,6 +90,7 @@ k32.CreateJobObjectW.restype = k32.CreateMutexW.restype = k32.GetCurrentProcess.
 k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
 k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
 k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
 k32.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p]
 
 
@@ -122,6 +125,18 @@ def contain(memory_gb=14 if ON_GITHUB else MEMORY_LIMIT_GB):
             not k32.AssignProcessToJobObject(job, k32.GetCurrentProcess()):
         sys.exit(f"Could not limit the build (Windows error {ctypes.get_last_error()}), so it was not started.")
     return job  # the handle closes when this process ends, which ends everything in the job
+
+
+def stop_after(minutes, job):
+    """A day-to-day build that turns out to be a big one goes to GitHub instead of filling this PC."""
+    def stop():
+        print(f"STOPPED after {minutes:g} min: this is too much for this PC. GitHub's computers do all of it in about 7: commit, then python tools/ci.py\n"
+              "The program it made comes with --get. What was compiled here is kept, so the same command goes on from there.\n"
+              'Only if it must be made here: add --here "the reason"', flush=True)
+        k32.TerminateJobObject(job, 1)
+    timer = threading.Timer(minutes * 60, stop)
+    timer.daemon = True
+    timer.start()
 
 
 def report(job, asked, began):
@@ -289,7 +304,7 @@ if __name__ == "__main__":
     ap.add_argument("--release", action="store_true", help="the real thing for other people, slower to build")
     ap.add_argument("--no-install", action="store_true")
     ap.add_argument("--test", metavar="NAME", help="android: run the matching tests instead of building the app")
-    ap.add_argument("--here", metavar="WHY", help="a release build or all tests on this PC instead of on GitHub's")
+    ap.add_argument("--here", metavar="WHY", help="a release build, all tests or a long build on this PC instead of on GitHub's")
     a = ap.parse_args()
     if spent and not a.here and (a.release and not a.target or a.what == "host-tests" and a.target in (None, ".", ".*") or a.test and re.fullmatch(r"[*.]*(com\.limelight\.)?\*(Test)?", a.test)):
         sys.exit("This is the whole set, up to half an hour of this PC. GitHub's computers do it, all parts at the same time: python tools/ci.py\n"
@@ -299,6 +314,8 @@ if __name__ == "__main__":
     atexit.register(report, job, asked, began)
     if spent:
         spent.start("app tests" if a.test else f"build {a.what}")
+        if not a.here:
+            stop_after(MINUTES_HERE, job)
     if a.what == "host":
         target = a.target or "sunshine sunshinesvc"
         if not a.release and "package" in target:

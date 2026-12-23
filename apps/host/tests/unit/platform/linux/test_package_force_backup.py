@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify private force-stop snapshots with real tar and disposable paths."""
 
+import os
 import pathlib
 import re
 import shlex
@@ -39,6 +40,11 @@ with tempfile.TemporaryDirectory(prefix=f"{brand}-force-backup-") as temporary:
     outside = fixture / "unrelated-secret"
     outside.write_text("must-not-be-read\n")
     (profile / "external-link").symlink_to(outside)
+    # A program, not a function like the others: dash allows no hyphen in a function name.
+    commands = fixture / "commands"
+    commands.mkdir()
+    (commands / "dpkg-query").write_text("#!/bin/sh\nexit 1\n")
+    (commands / "dpkg-query").chmod(0o755)
     original = definitions[0]
     # Redirect filesystem boundaries only. tar, modes, symlink behavior,
     # archive contents and diagnostic persistence remain the production code.
@@ -50,14 +56,13 @@ with tempfile.TemporaryDirectory(prefix=f"{brand}-force-backup-") as temporary:
 stat() { /usr/bin/stat "$@" | sed -E 's/^[0-9]+:[0-9]+:/0:0:/' ; }
 timeout() { while [ "${1#--}" != "$1" ]; do shift; done; shift; "$@"; }
 pacman() { [ "$*" = "-Q $brand" ] || return 99; printf '%s 2.0.0-1\n' "$brand"; }
-dpkg-query() { return 1; }
 rpm() { return 1; }
 '''
     prefix = f"brand={brand}\n{brand}_original_invocation=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n{brand}_original_cgroup=/system.slice/{brand}.service\n"
 
     def run(extra=""):
         return subprocess.run(["sh", "-c", prefix + definition + "\n" + mocks + extra + f"\n{brand}_package_backup_for_force && {brand}_package_log_force_outcome pending && {brand}_package_log_force_outcome complete"],
-                              text=True, capture_output=True)
+                              text=True, capture_output=True, env=dict(os.environ, PATH=f"{commands}:{os.environ['PATH']}"))
 
     completed = run()
     assert completed.returncode == 0, completed.stderr
