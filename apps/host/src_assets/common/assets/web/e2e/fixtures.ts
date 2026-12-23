@@ -52,7 +52,9 @@ export const test = base.extend<{ updaterNetworkAudit: UpdaterNetworkAudit }>({
     });
     // Explicit page routes take precedence, so updater/provider fixtures retain their responses.
     // This context fallback makes default-enabled release checks deterministic without opting out.
-    await context.route('**/*', async (route) => {
+    // Everything except our own page's files, which would each take a detour through here: a quarter of a page load.
+    const ownFiles = [...localOrigins].map((origin) => `(?!${origin.replaceAll('.', '\\.')}/(?!api/))`).join('');
+    await context.route(new RegExp(`^${ownFiles}`), async (route) => {
       const url = new URL(route.request().url());
       if (releaseRequest(url) && route.request().method() === 'GET') {
         audit.defaultReleaseRequests.push(route.request().url());

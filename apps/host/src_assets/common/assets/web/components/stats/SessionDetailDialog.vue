@@ -14,6 +14,7 @@ import type { SessionDetail, SessionSummary } from '@/types/sessions';
 import { formatBitrate, formatDuration } from '@/utils/format';
 
 import { mergeSessionDetails, samplesToPerformancePoints } from './historyUtils';
+import DetailList, { type DetailRow } from './DetailList.vue';
 import SessionPerformanceCharts from './SessionPerformanceCharts.vue';
 import type { PerformancePoint } from './types';
 
@@ -49,6 +50,34 @@ const performancePoints = computed<PerformancePoint[]>(() => {
   return detail.value
     ? samplesToPerformancePoints(detail.value.samples ?? [], detail.value.protocol)
     : [];
+});
+
+/** Where the stream went to and what it ran on. */
+const moreDetails = computed<DetailRow[]>(() => {
+  const session = detail.value;
+  if (!session) return [];
+  const rows: Array<[string, string | number | undefined, string]> = [
+    ['history_client', session.client_name, 'tip_history_client'],
+    ['history_device', session.device_name, 'tip_history_device'],
+    ['history_app', session.app_name, 'tip_history_app'],
+    [
+      'history_target_bitrate',
+      session.requested_bitrate_kbps && formatBitrate(session.requested_bitrate_kbps, locale.value),
+      'tip_history_bitrate',
+    ],
+    ['audio_channels', session.audio_channels, 'tip_audio_channels'],
+    ['history_server_version', session.server_version, 'tip_history_server_version'],
+    ['host_cpu_model', session.host_cpu_model, 'tip_host_cpu_model'],
+    ['host_gpu_model', session.host_gpu_model, 'tip_host_gpu_model'],
+    ['stream_gpu_model', session.stream_gpu_model, 'tip_stream_gpu_model'],
+  ];
+  return rows
+    .filter((row): row is [string, string | number, string] => Boolean(row[1]))
+    .map(([label, value, tip]) => ({
+      label: t(`sessions.${label}`),
+      value,
+      tip: t(`sessions.${tip}`),
+    }));
 });
 
 function close(): void {
@@ -305,6 +334,7 @@ onBeforeUnmount(() => {
                 <dd>{{ formatDuration(detail.duration_seconds, locale) }}</dd>
               </div>
             </dl>
+            <DetailList :rows="moreDetails" />
 
             <InlineAlert
               v-if="detail.samples_truncated || detail.events_truncated"

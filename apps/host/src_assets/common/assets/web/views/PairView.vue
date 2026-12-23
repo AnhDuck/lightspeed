@@ -154,6 +154,10 @@ function resetForm(): void {
           </template>
         </InlineAlert>
 
+        <InlineAlert v-if="!pairedName" tone="warning" class="pair-warning">
+          {{ t('pin.warning_msg') }}
+        </InlineAlert>
+
         <form v-if="!pairedName" class="pair-form" novalidate @submit.prevent="submit">
           <label class="vs-field" for="pair-name">
             <span class="vs-field__label">{{ t('pin.device_name') }}</span>

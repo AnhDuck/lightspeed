@@ -1,6 +1,6 @@
 """What the PC program's build calls instead of npm, so its web pages are only made again when something in them changed.
 
-  python tools/web_pages.py NPM STORE ci ...      # in the folder of one of the two interfaces, as npm itself would be called
+  python tools/web_pages.py NPM STORE ci ...      # in the folder of the page, as npm itself would be called
   python tools/web_pages.py NPM STORE run build
 
 build.py puts this in place of npm (SUNSHINE_NPM_EXECUTABLE); nobody calls it by hand. Ninja goes by the dates of files, and
@@ -17,15 +17,14 @@ import time
 from pathlib import Path
 
 LEFT_OUT = {"node_modules", "dist", ".vite", ".cache", "coverage", "test-results", "playwright-report"}      # the same as in cmake/targets/web.cmake
-TESTS = re.compile(r"e2e$|playwright")     # beside the pages, only in the interface's own folder
+TESTS = re.compile(r"e2e$|playwright")     # beside the pages, only in the page's own folder
 MADE = {"web/generated/tokens.ts", "web/styles/tokens.css"}       # every build writes these again, from files that do count
-OUTPUT = {"web": "SUNSHINE_WEB_OUTPUT_DIR", "web-legacy": "SUNSHINE_LEGACY_WEB_OUTPUT_DIR"}
 KEEP = 12       # different versions of the pages
 
 
 def parts(host):
-    """The two interfaces use each other's files, and the old one shows the release notes."""
-    return [host / "src_assets/common/assets/web", host / "src_assets/common/assets/web-legacy", host / "release_notes"]
+    """The page shows the release notes."""
+    return [host / "src_assets/common/assets/web", host / "release_notes"]
 
 
 def files(folders, tests=False):
@@ -57,7 +56,7 @@ def fill(source, target):
 
 
 def install(app, node, run):
-    """run is npm ci. Not needed when the packages in node_modules are still the ones the interface asks for."""
+    """run is npm ci. Not needed when the packages in node_modules are still the ones the page asks for."""
     began = time.time()
     lock = hashlib.sha256((app / "package-lock.json").read_bytes() + (app / "package.json").read_bytes() + node.encode()).hexdigest()
     mark = app / "node_modules" / ".lightspeed-installed"       # npm ci removes the whole folder, and so this
@@ -87,15 +86,14 @@ def main():
     # What npm starts looks for node on the search path, and MSYS2 leaves Windows' own folders out of that
     env = {**os.environ, "PATH": str(Path(npm).parent) + os.pathsep + os.environ["PATH"]}
     run = lambda: subprocess.run([npm, *args], cwd=app, env=env).returncode
-    if app.name not in OUTPUT or args[0] != "ci" and args != ["run", "build"]:
+    if app.name != "web" or args[0] != "ci" and args != ["run", "build"]:
         return run()
     node = node_version(npm)
     made_of = parts(app.parents[3])
     key = digest(made_of, node)
     kept = store / key[:32] / app.name
-    # Making the new pages also checks the types in their tests, which Playwright doesn't. So that check still runs for changed tests
+    # Making the pages also checks the types in their tests, which Playwright doesn't. So that check still runs for changed tests
     checked = store / f"{digest(made_of, node, tests=True)[:32]}.checked"
-    new = app.name == "web"     # it does that check, for which the old one's packages must be there too
     began = time.time()
 
     if args[0] == "ci":
@@ -103,9 +101,9 @@ def main():
             return 0
         return install(app, node, run)
 
-    out = Path(os.environ[OUTPUT[app.name]])
+    out = Path(os.environ["SUNSHINE_WEB_OUTPUT_DIR"])
     if (kept / "index.html").exists():
-        if new and not checked.exists():
+        if not checked.exists():
             if code := subprocess.run([npm, "exec", "--no", "--", "vue-tsc", "--noEmit", "-p", "tsconfig.app.json"], cwd=app, env=env).returncode:
                 return code
             checked.touch()
@@ -122,8 +120,7 @@ def main():
     shutil.copytree(out, part)
     kept.parent.mkdir(parents=True, exist_ok=True)
     part.rename(kept)
-    if new:
-        checked.touch()
+    checked.touch()
     for old in sorted((d for d in store.iterdir() if d.is_dir()), key=lambda d: d.stat().st_mtime)[:-KEEP]:
         shutil.rmtree(old, ignore_errors=True)
     print(f"{app.name}: pages made in {time.time() - began:.0f} s", flush=True)

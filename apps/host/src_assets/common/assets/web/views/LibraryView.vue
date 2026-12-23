@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import GameLibrarySetup from '../../web-legacy/components/GameLibrarySetup.vue';
+import GameLibrarySetup from '@/components/GameLibrarySetup.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -23,6 +23,8 @@ import {
   AppServiceError,
   deleteApp,
   fetchApps,
+  isPlayniteSynced,
+  removeApp,
   type AppRecord,
 } from '@/services/apps';
 
@@ -80,6 +82,7 @@ const purgePlayniteOpen = ref(false);
 const purgePlayniteBusy = ref(false);
 const purgePlayniteError = ref('');
 const purgePlayniteRemoved = ref<number | null>(null);
+const launcherRemoved = ref(window.history.state?.launcherRemoved === true);
 let queryTimer: number | undefined;
 let observer: IntersectionObserver | undefined;
 
@@ -467,7 +470,8 @@ async function confirmDelete(): Promise<void> {
   deleteBusy.value = true;
   error.value = '';
   try {
-    await deleteApp(appUuid(target));
+    const result = await removeApp(target);
+    launcherRemoved.value = result.playniteFullscreenDisabled === true;
     deleteOpen.value = false;
     deleteTarget.value = null;
     await load();
@@ -629,6 +633,11 @@ function libraryRequest(
         @click="restoreSystemApp(app.id)" />
     </section>
 
+    <InlineAlert
+      v-if="launcherRemoved"
+      tone="info"
+      :title="t('playnite.fullscreen_entry_removed')"
+    />
     <InlineAlert
       v-if="purgePlayniteRemoved !== null"
       tone="success"
@@ -937,7 +946,13 @@ function libraryRequest(
           name: deleteTarget ? displayName(deleteTarget) : t('ui.library.delete.fallbackName'),
         })
       "
-      :description="t('ui.library.delete.description')"
+      :description="
+        t(
+          deleteTarget && isPlayniteSynced(deleteTarget)
+            ? 'apps.confirm_delete_autosync_body'
+            : 'ui.library.delete.description',
+        )
+      "
       :confirm-label="t('ui.library.delete.confirm')"
       :cancel-label="t('_common.cancel')"
       :busy-label="t('ui.library.delete.busy')"

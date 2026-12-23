@@ -557,7 +557,7 @@ async function focusOverride(key: string): Promise<void> {
                     </option>
                   </select>
                   <textarea
-                    v-else-if="fieldFor(key)?.kind === 'textarea'"
+                    v-else-if="['textarea', 'display-exclusions'].includes(fieldFor(key)?.kind ?? '')"
                     :id="`${controlIdPrefix}-${key}`"
                     class="vs-textarea"
                     rows="4"

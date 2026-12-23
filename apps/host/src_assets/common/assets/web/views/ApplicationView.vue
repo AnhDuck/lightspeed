@@ -9,7 +9,7 @@ import { groupLibraryGames, providerLabels } from '@/utils/libraryGames';
 import {
   isRemoteMonitorApplication,
   preserveRemoteMonitorRouting,
-} from '../../web-legacy/utils/remoteMonitorPolicy';
+} from '@/utils/remoteMonitorPolicy';
 import { ApiError, apiGet, apiPost } from '@/api/client';
 import AppCompatibilitySettings from '@/components/app-edit/AppCompatibilitySettings.vue';
 import { parseAppExtras } from '@/utils/appCompatibility';
@@ -31,7 +31,8 @@ import {
   appCoverUrl,
   appUuid,
   AppServiceError,
-  deleteApp,
+  isPlayniteSynced,
+  removeApp,
   fetchApps,
   saveApp,
   type AppRecord,
@@ -290,7 +291,8 @@ interface RtxHdrOverrideState {
   saturation: number;
 }
 
-type AppDisplaySelection = 'physical' | 'virtual';
+/** 'global' follows the display settings of the PC and the phone. */
+type AppDisplaySelection = 'global' | 'physical' | 'virtual';
 
 type FrameGenRequirementStatus = 'pass' | 'configured' | 'warn' | 'fail' | 'unknown';
 
@@ -432,9 +434,10 @@ const displaySelection = computed<AppDisplaySelection>({
     const output = effectiveAppOutput();
     if (isVirtualDisplaySelection(output)) return 'virtual';
     if (output) return 'physical';
-    return form.virtualScreen || virtualDisplayModeUsesVirtual(form.virtualDisplayMode) === true
-      ? 'virtual'
-      : 'physical';
+    if (form.virtualScreen) return 'virtual';
+    const usesVirtual = virtualDisplayModeUsesVirtual(form.virtualDisplayMode);
+    if (usesVirtual === null) return 'global';
+    return usesVirtual ? 'virtual' : 'physical';
   },
   set: (selection) => applyDisplaySelection(selection),
 });
@@ -1798,7 +1801,9 @@ function hydrate(app: AppRecord): void {
         ? '10'
         : '5',
     virtualScreen: asBoolean(app['virtual-screen']),
-    virtualDisplayMode: asString(app['virtual-display-mode']),
+    // An empty display on its own means the PC's main one.
+    virtualDisplayMode:
+      asString(app['virtual-display-mode']) || (app['display-output'] === '' ? 'disabled' : ''),
     virtualDisplayLayout: asString(app['virtual-display-layout']),
     prefer10BitSdr: app['prefer-10bit-sdr'] == null ? null : asBoolean(app['prefer-10bit-sdr']),
     ddConfigurationOption: asString(app['dd-configuration-option']),
@@ -1990,7 +1995,6 @@ function buildPayload(): AppRecord {
     'auto-detach': form.autoDetach,
     'wait-all': form.waitAll,
     'exclude-global-prep-cmd': form.excludeGlobalPrepCmd,
-    'virtual-screen': form.virtualScreen,
     'gen1-framegen-fix': form.gen1FramegenFix,
     'gen2-framegen-fix': form.gen2FramegenFix,
     'frame-gen-limiter-fix': form.frameGenLimiterFix,
@@ -2024,7 +2028,10 @@ function buildPayload(): AppRecord {
   if (Object.keys(customProfile).length) payload['lossless-scaling-custom'] = customProfile;
 
   setOptionalString(payload, 'output', form.output);
-  setOptionalString(payload, 'display-output', form.displayOutput);
+  if (displaySelection.value === 'physical') payload['display-output'] = form.displayOutput.trim();
+  else setOptionalString(payload, 'display-output', form.displayOutput);
+  if (displaySelection.value !== 'global')
+    payload['virtual-screen'] = displaySelection.value === 'virtual';
   setOptionalString(payload, 'working-dir', form.workingDir);
   setOptionalString(payload, 'image-path', form.imagePath);
   setOptionalString(payload, 'playnite-icon-path', form.playniteIconPath);
@@ -2966,6 +2973,15 @@ function selectVirtualDisplayLayout(): void {
 }
 
 function applyDisplaySelection(selection: AppDisplaySelection): void {
+  if (selection === 'global') {
+    form.virtualScreen = false;
+    form.virtualDisplayMode = '';
+    form.virtualDisplayLayout = '';
+    form.displayOutput = '';
+    form.ddConfigurationOption = '';
+    return;
+  }
+
   if (selection === 'physical') {
     const output = effectiveAppOutput();
     form.virtualScreen = false;
@@ -3034,6 +3050,15 @@ function removePrepCommand(index: number): void {
   form.prepCmd.splice(index, 1);
 }
 
+function formIdentity(): Record<string, unknown> {
+  return {
+    name: form.name,
+    'playnite-id': form.playniteId,
+    'playnite-managed': form.playniteManaged,
+    uuid: form.uuid,
+  };
+}
+
 async function confirmDelete(): Promise<void> {
   if (isNew.value || deleting.value) return;
   deleting.value = true;
@@ -3041,11 +3066,14 @@ async function confirmDelete(): Promise<void> {
   deleteError.value = '';
   try {
     await restoreOriginalRtxHdrLiveOverrides();
-    await deleteApp(form.uuid);
+    const result = await removeApp(formIdentity());
     await fetchApps().catch(() => []);
     deleteOpen.value = false;
     leavingAfterSave.value = true;
-    await router.push({ name: 'library' });
+    await router.push({
+      name: 'library',
+      state: { launcherRemoved: result.playniteFullscreenDisabled === true },
+    });
   } catch (cause) {
     deleteError.value = localizedError(cause, 'ui.application.errors.delete');
   } finally {
@@ -4207,7 +4235,7 @@ onBeforeUnmount(() => {
 
           <p class="rtx-hdr__live-note">
             <UiIcon name="activity" :size="16" aria-hidden="true" />
-            {{ t('ui.application.rtxHdr.liveHint') }}
+            {{ t('ui.application.rtxHdr.live.hint') }}
           </p>
         </div>
       </section>
@@ -4244,6 +4272,18 @@ onBeforeUnmount(() => {
             <legend>{{ t('config.app_display_override_label') }}</legend>
             <p>{{ t('config.app_display_override_hint') }}</p>
             <div class="app-display-routing__choices">
+              <label
+                class="app-display-routing__choice"
+                :class="{ 'app-display-routing__choice--active': displaySelection === 'global' }"
+              >
+                <input
+                  v-model="displaySelection"
+                  name="app-display-selection"
+                  type="radio"
+                  value="global"
+                />
+                <span>{{ t('ui.application.options.displayFollowsHost') }}</span>
+              </label>
               <label
                 class="app-display-routing__choice"
                 :class="{ 'app-display-routing__choice--active': displaySelection === 'physical' }"
@@ -4319,7 +4359,7 @@ onBeforeUnmount(() => {
             </SettingRow>
           </template>
 
-          <template v-else-if="!isRemoteMonitor">
+          <template v-else-if="!isRemoteMonitor && displaySelection === 'virtual'">
             <SettingRow
               :label="t('ui.application.fields.displayMode.label')"
               :description="t('ui.application.fields.displayMode.description')"
@@ -4784,7 +4824,13 @@ onBeforeUnmount(() => {
           name: form.name || t('ui.application.delete.fallbackName'),
         })
       "
-      :description="t('ui.application.delete.dialogDescription')"
+      :description="
+        t(
+          isPlayniteSynced(formIdentity())
+            ? 'apps.confirm_delete_autosync_body'
+            : 'ui.application.delete.dialogDescription',
+        )
+      "
       :confirm-label="t('ui.application.delete.action')"
       :cancel-label="t('_common.cancel')"
       :busy-label="t('ui.application.delete.busy')"
@@ -4900,7 +4946,7 @@ onBeforeUnmount(() => {
 
 .app-display-routing__choices {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--vs-space-12);
   margin-block-start: var(--vs-space-12);
 }

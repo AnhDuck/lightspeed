@@ -1163,6 +1163,12 @@ namespace platf {
   void touch_update(client_input_t *input, const touch_port_t &touch_port, const touch_input_t &touch);
 
   /**
+   * @brief A client that sends touches is there: do what would otherwise slow down its first tap.
+   * @param input The client-specific input context.
+   */
+  void touch_ready(client_input_t *input);
+
+  /**
    * @brief Send a pen event to the OS.
    * @param input The client-specific input context.
    * @param touch_port The current viewport for translating to screen coordinates.

@@ -2,16 +2,16 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { ApiError, serverMessage } from '@/api/client';
 import { UiIcon } from '@/components/ui';
 import { useSystemStore } from '@/stores/system';
 
 const system = useSystemStore();
-const baseUrl = import.meta.env.BASE_URL;
 const { t } = useI18n();
 const username = ref('');
 const password = ref('');
 const confirmPassword = ref('');
-const rememberMe = ref(true);
+const rememberMe = ref(false);
 const submitting = ref(false);
 const error = ref('');
 
@@ -29,15 +29,20 @@ async function submit(): Promise<void> {
   }
 
   submitting.value = true;
+  const firstStart = isSetup.value;
   try {
-    if (isSetup.value) {
+    if (firstStart) {
       await system.createCredentials(username.value.trim(), password.value, confirmPassword.value);
-      await system.login(username.value.trim(), password.value, true);
+      await system.login(username.value.trim(), password.value, false);
     } else {
       await system.login(username.value.trim(), password.value, rememberMe.value);
     }
-  } catch {
-    error.value = t(isSetup.value ? 'auth.create_user_failed' : 'auth.login_failed');
+  } catch (cause) {
+    const general = firstStart && isSetup.value ? 'auth.create_user_failed' : 'auth.login_failed';
+    error.value =
+      cause instanceof ApiError
+        ? serverMessage(cause) || t(general)
+        : t('auth.login_network_error');
   } finally {
     submitting.value = false;
   }
@@ -48,7 +53,7 @@ async function submit(): Promise<void> {
   <main id="main-content" class="auth-page">
     <section class="auth-panel" aria-labelledby="auth-title">
       <div class="auth-brand">
-        <img :src="`${baseUrl}images/logo-apollo-45.png`" alt="" width="45" height="45" />
+        <img src="/images/logo-apollo-45.png" alt="" width="45" height="45" />
         <span>LightSpeed</span>
       </div>
 

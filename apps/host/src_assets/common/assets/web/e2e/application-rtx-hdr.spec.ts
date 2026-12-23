@@ -43,89 +43,53 @@ async function mockHost(page: Page, platform = 'linux', nvidia = true, trueHdrSu
   return { live, saved };
 }
 
-async function open(page: Page, ui: 'classic' | 'v2') {
-  if (ui === 'v2') await page.goto(`/v2/library/${uuid}`);
-  else {
-    await page.goto('/applications');
-    await page.getByRole('button', { name, exact: false }).click();
-  }
-}
-
 /** Before checking that something is missing: it could also just not be there yet. */
 const loaded = (page: Page) => page.waitForLoadState('networkidle');
 
-for (const ui of ['classic', 'v2'] as const) {
-  test(`${ui} exposes Linux NVIDIA RTX HDR, sends live tuning and persists it`, async ({
-    page,
-  }) => {
-    const { live, saved } = await mockHost(page);
-    await open(page, ui);
-    const section =
-      ui === 'v2'
-        ? page.locator('section[aria-labelledby="rtx-hdr-heading"]')
-        : page
-            .locator('section')
-            .filter({ has: page.getByRole('heading', { name: 'RTX HDR', exact: true }) });
-    await expect(section).toBeVisible();
-    const peak =
-      ui === 'v2'
-        ? section
-            .locator('article')
-            .filter({ has: page.locator('#app-rtx-hdr-rtxHdrPeakBrightness') })
-            .locator('input[type="number"]')
-        : section.locator('#rtx_hdr_peak_brightness input');
-    await peak.fill('1500');
-    await peak.blur();
-    await expect.poll(() => live.at(-1)?.['config-overrides']?.rtx_hdr_peak_brightness).toBe(1500);
-    await page
-      .getByRole('button', { name: ui === 'v2' ? 'Save application' : /Save$/, exact: true })
-      .last()
-      .click();
-    await expect.poll(() => saved.at(-1)?.['config-overrides']?.rtx_hdr_peak_brightness).toBe(1500);
-  });
+test('Linux NVIDIA RTX HDR sends live tuning and keeps it', async ({ page }) => {
+  const { live, saved } = await mockHost(page);
+  await page.goto(`/library/${uuid}`);
+  const section = page.locator('section[aria-labelledby="rtx-hdr-heading"]');
+  await expect(section).toBeVisible();
+  const peak = section
+    .locator('article')
+    .filter({ has: page.locator('#app-rtx-hdr-rtxHdrPeakBrightness') })
+    .locator('input[type="number"]');
+  await peak.fill('1500');
+  await peak.blur();
+  await expect.poll(() => live.at(-1)?.['config-overrides']?.rtx_hdr_peak_brightness).toBe(1500);
+  await page.getByRole('button', { name: 'Save application', exact: true }).last().click();
+  await expect.poll(() => saved.at(-1)?.['config-overrides']?.rtx_hdr_peak_brightness).toBe(1500);
+});
 
-  for (const [platform, nvidia] of [
-    ['linux', false],
-    ['macos', true],
-  ] as const) {
-    test(`${ui} hides RTX HDR on ${platform} with NVIDIA=${nvidia}`, async ({ page }) => {
-      await mockHost(page, platform, nvidia);
-      await open(page, ui);
-      await loaded(page);
-      await expect(page.getByRole('heading', { name: /^RTX HDR/ })).toHaveCount(0);
-    });
-  }
-
-  test(`${ui} hides Linux RTX HDR controls when TrueHDR is unavailable`, async ({ page }) => {
-    await mockHost(page, 'linux', true, false);
-    await open(page, ui);
+for (const [platform, nvidia] of [
+  ['linux', false],
+  ['macos', true],
+] as const) {
+  test(`RTX HDR is hidden on ${platform} with NVIDIA=${nvidia}`, async ({ page }) => {
+    await mockHost(page, platform, nvidia);
+    await page.goto(`/library/${uuid}`);
     await loaded(page);
     await expect(page.getByRole('heading', { name: /^RTX HDR/ })).toHaveCount(0);
-    if (ui === 'v2') {
-      await page.goto('/v2/settings?category=video');
-      await loaded(page);
-      await expect(page.locator('[id^="settings-group-video-"]').first()).toBeVisible();
-      await expect(page.locator('#settings-group-video-video_rtx_hdr')).toHaveCount(0);
-    } else {
-      await page.goto('/settings?sec=capture');
-      await loaded(page);
-      await expect(page.getByRole('heading', { name: 'RTX HDR (AI SDR → HDR)', exact: true })).toHaveCount(0);
-    }
-  });
-
-  test(`${ui} exposes Linux global RTX HDR tuning`, async ({ page }) => {
-    await mockHost(page);
-    if (ui === 'v2') {
-      await page.goto('/v2/settings?category=video');
-      const section = page.locator('#settings-group-video-video_rtx_hdr');
-      await expect(section).toBeVisible();
-      await section.locator('summary').click();
-      await expect(section.getByText('Peak Brightness (nits)', { exact: true })).toBeVisible();
-    } else {
-      await page.goto('/settings?sec=capture');
-      await expect(
-        page.getByRole('heading', { name: 'RTX HDR (AI SDR → HDR)', exact: true }),
-      ).toBeVisible();
-    }
   });
 }
+
+test('Linux RTX HDR controls are hidden when TrueHDR is unavailable', async ({ page }) => {
+  await mockHost(page, 'linux', true, false);
+  await page.goto(`/library/${uuid}`);
+  await loaded(page);
+  await expect(page.getByRole('heading', { name: /^RTX HDR/ })).toHaveCount(0);
+  await page.goto('/settings?category=video');
+  await loaded(page);
+  await expect(page.locator('[id^="settings-group-video-"]').first()).toBeVisible();
+  await expect(page.locator('#settings-group-video-video_rtx_hdr')).toHaveCount(0);
+});
+
+test('Linux global RTX HDR tuning is in Settings', async ({ page }) => {
+  await mockHost(page);
+  await page.goto('/settings?category=video');
+  const section = page.locator('#settings-group-video-video_rtx_hdr');
+  await expect(section).toBeVisible();
+  await section.locator('summary').click();
+  await expect(section.getByText('Peak Brightness (nits)', { exact: true })).toBeVisible();
+});

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import LinuxCaptureStatus from '@/components/settings/LinuxCaptureStatus.vue';
+import HostNotices from '@/components/overview/HostNotices.vue';
 import VirtualDisplayRecovery from '@/components/VirtualDisplayRecovery.vue';
 import { ApiError, apiGet } from '@/api/client';
 import {
@@ -19,7 +20,7 @@ import type { SessionStatus } from '@/types/sessions';
 import { useSystemStore } from '@/stores/system';
 import { formatBytes } from '@/utils/format';
 import { displayRecoverySupported } from '@/utils/displayRecovery';
-import { PROJECT_URL, REPOSITORY } from '@/utils/project';
+import { PROJECT_URL, REPOSITORY, UPSTREAM_URL } from '@/utils/project';
 
 interface OverviewWarning {
   key: string;
@@ -387,13 +388,11 @@ onBeforeUnmount(() => {
           <RouterLink class="button button--primary" :to="primaryAction.to">
             <UiIcon :name="primaryAction.icon" />{{ primaryAction.label }}
           </RouterLink>
-          <RouterLink v-if="!isStreaming" class="button button--secondary" to="/stream">
-            <UiIcon name="play" />{{ t('ui.overview.actions.startBrowserStream') }}
-          </RouterLink>
         </div>
       </section>
 
-      <div v-if="showVigemBanner || warnings.length" class="overview-notices">
+      <div class="overview-notices">
+        <HostNotices :platform="hostPlatform || system.metadata?.platform || ''" />
         <InlineAlert v-if="showVigemBanner" tone="warning" :title="t('config.vigem_missing_title')">
           {{ t('config.vigem_missing_desc') }}
           <span v-if="vigemVersion" class="overview-vigem-version">
@@ -528,6 +527,14 @@ onBeforeUnmount(() => {
           >{{ t('ui.overview.installedVersion') }}
           <strong>{{ system.metadata?.version || t('_common.unknown') }}</strong></span
         >
+        <nav :aria-label="t('resource_card.legal')" :title="t('resource_card.legal_desc')">
+          <a :href="`${UPSTREAM_URL}/blob/master/LICENSE`" target="_blank" rel="noopener noreferrer"
+            >{{ t('resource_card.license') }}<UiIcon name="external-link" :size="14"
+          /></a>
+          <a :href="`${UPSTREAM_URL}/blob/master/NOTICE`" target="_blank" rel="noopener noreferrer"
+            >{{ t('resource_card.third_party_notice') }}<UiIcon name="external-link" :size="14"
+          /></a>
+        </nav>
         <nav v-if="REPOSITORY" :aria-label="t('ui.overview.support')">
           <a
             :href="`${PROJECT_URL}/issues/new/choose`"
@@ -634,6 +641,9 @@ onBeforeUnmount(() => {
 .overview-notices {
   display: grid;
   gap: var(--vs-space-12);
+}
+.overview-notices:not(:has(*)) {
+  display: none;
 }
 .overview-vigem-version {
   color: var(--vs-color-text-muted);

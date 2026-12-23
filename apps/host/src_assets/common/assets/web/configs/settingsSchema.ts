@@ -15,6 +15,7 @@ export type SettingsFieldKind =
   | 'textarea'
   | 'mode-remapping'
   | 'display-recovery'
+  | 'display-exclusions'
   | 'command-preparations'
   | 'server-commands';
 
@@ -35,6 +36,11 @@ export interface SettingsField {
   labelKey?: string;
   descriptionKey?: string;
   warningKey?: string;
+  /** The choice the warning is about. Without it: every number above 0, and every switch that is on. */
+  warningFor?: string;
+  /** One more sentence below the description. */
+  noteKey?: string;
+  link?: { labelKey: string; href: string };
   options?: SettingsOption[];
   min?: number;
   max?: number;
@@ -351,6 +357,8 @@ const everydayDisplayFields = (): SettingsField[] => [
   select('virtual_display_mode', virtualDisplayOptions, {
     labelKey: 'ui.settings.fields.virtual_display_mode.label',
     descriptionKey: 'ui.settings.fields.virtual_display_mode.description',
+    warningKey: 'config.virtual_display_shared_hdr_warning',
+    warningFor: 'shared',
     recommended: true,
   }),
   select(
@@ -365,6 +373,8 @@ const everydayDisplayFields = (): SettingsField[] => [
     {
       labelKey: 'config.dd_configuration_option',
       descriptionKey: 'ui.settings.fields.dd_configuration_option.description',
+      warningKey: 'config.dd_config_ensure_active_warning',
+      warningFor: 'ensure_active',
     },
   ),
   select('dd_resolution_option', [
@@ -696,13 +706,20 @@ export const settingsCategories: SettingsCategory[] = [
         fields: [
           text('output_name', { monospace: true, stacked: true }),
           select('adapter_name', [], { source: 'gpu' }),
-          select('dd_configuration_option', [
-            option('verify_only', 'ui.settings.options.display_preparation.verify_only'),
-            option('ensure_active', 'ui.settings.options.display_preparation.ensure_active'),
-            option('ensure_primary', 'ui.settings.options.display_preparation.ensure_primary'),
-            option('ensure_only_display', 'ui.settings.options.display_preparation.ensure_only'),
-            option('disabled', '_common.disabled'),
-          ]),
+          select(
+            'dd_configuration_option',
+            [
+              option('verify_only', 'ui.settings.options.display_preparation.verify_only'),
+              option('ensure_active', 'ui.settings.options.display_preparation.ensure_active'),
+              option('ensure_primary', 'ui.settings.options.display_preparation.ensure_primary'),
+              option('ensure_only_display', 'ui.settings.options.display_preparation.ensure_only'),
+              option('disabled', '_common.disabled'),
+            ],
+            {
+              warningKey: 'config.dd_config_ensure_active_warning',
+              warningFor: 'ensure_active',
+            },
+          ),
           select('dd_resolution_option', [
             option('auto', 'ui.settings.options.resolution.auto'),
             option('disabled', 'ui.settings.options.resolution.preserve'),
@@ -780,6 +797,10 @@ export const settingsCategories: SettingsCategory[] = [
           boolean('dd_wa_dummy_plug_hdr10', {
             platform: 'windows',
             visibleWhen: { key: 'virtual_display_mode', equals: 'disabled' },
+            link: {
+              labelKey: 'config.dd_wa_dummy_plug_hdr10_link',
+              href: 'https://github.com/Nonary/documentation/wiki/DummyPlugs#enabling-10-bit-color-on-dummy-plugs-at-high-resolutions',
+            },
           }),
         ],
       },
@@ -789,7 +810,7 @@ export const settingsCategories: SettingsCategory[] = [
           displayRecovery(),
           {
             key: 'dd_snapshot_exclude_devices',
-            kind: 'textarea',
+            kind: 'display-exclusions',
             platform: 'windows',
             stacked: true,
           },
@@ -808,6 +829,8 @@ export const settingsCategories: SettingsCategory[] = [
             min: 0,
             step: 1,
             platform: ['windows', 'linux'],
+            warningKey: 'config.dd_paused_virtual_display_timeout_secs_warning',
+            noteKey: 'config.dd_paused_virtual_display_timeout_secs_hotkey_hint',
           }),
           text('dd_snapshot_restore_hotkey', { platform: 'windows' }),
           text('dd_snapshot_restore_hotkey_modifiers', { platform: 'windows' }),
@@ -849,6 +872,7 @@ export const settingsCategories: SettingsCategory[] = [
           select(
             'rtss_frame_limit_type',
             [
+              option('', 'rtss.sync_limiter_do_not_change'),
               option('async', 'ui.settings.options.rtss_type.async'),
               option('front edge sync', 'ui.settings.options.rtss_type.front_edge'),
               option('back edge sync', 'ui.settings.options.rtss_type.back_edge'),
@@ -857,6 +881,7 @@ export const settingsCategories: SettingsCategory[] = [
             {
               labelKey: 'ui.settings.fields.rtss_frame_limit_type.label',
               descriptionKey: 'ui.settings.fields.rtss_frame_limit_type.description',
+              noteKey: 'frameLimiter.syncLimiterHintVirtual',
               platform: 'windows',
             },
           ),

@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { getConfigSelectOptions } from '../configs/configSelectOptions.ts';
-import { getConfigSelectOptions as getLegacyConfigSelectOptions } from '../../web-legacy/configs/configSelectOptions.ts';
 import {
   matchesPlatform,
   settingsFields,
@@ -28,12 +27,9 @@ import {
   serializeCommandRows,
 } from '../utils/v2Parity.ts';
 
-test('AMD speed default agrees across backend, settings UI and legacy fallbacks', () => {
+test('AMD speed default agrees across backend, and settings page', () => {
   for (const path of [
     '../configs/settingsSchema.ts',
-    '../config.html',
-    '../../web-legacy/config.html',
-    '../../web-legacy/stores/config.ts',
   ]) {
     assert.match(readFileSync(new URL(path, import.meta.url), 'utf8'), /amd_quality:\s*'speed'/);
   }
@@ -113,44 +109,42 @@ test('gamepad options follow the host platform', () => {
     ],
   );
   assert.deepEqual(
-    getLegacyConfigSelectOptions('gamepad', { t: (key: string) => key, platform: 'linux' }).map(
+    getConfigSelectOptions('gamepad', { t: (key: string) => key, platform: 'linux' }).map(
       (option) => option.value,
     ),
     ['auto', 'xone', 'ds4', 'ds5', 'switch'],
   );
 });
 
-test('both settings interfaces offer the composite DualSense on Windows and preserve saved values', () => {
-  for (const getOptions of [getConfigSelectOptions, getLegacyConfigSelectOptions]) {
-    const context = { t: (key: string) => key, platform: 'windows' };
-    const option = getOptions('gamepad', context).find(
-      (candidate) => candidate.value === 'usbip_ds5',
-    );
-    assert.equal(option?.label, 'usbip_ds5', 'an untranslated label retains a usable fallback');
+test('Settings offers the composite DualSense on Windows and preserve saved values', () => {
+  const context = { t: (key: string) => key, platform: 'windows' };
+  const option = getConfigSelectOptions('gamepad', context).find(
+    (candidate) => candidate.value === 'usbip_ds5',
+  );
+  assert.equal(option?.label, 'usbip_ds5', 'an untranslated label retains a usable fallback');
 
-    const translated = getOptions('gamepad', {
-      ...context,
-      t: (key: string) =>
-        key === 'config.gamepad_usbip_ds5' ? 'DualSense with waveform haptics' : key,
-    }).find((candidate) => candidate.value === 'usbip_ds5');
-    assert.equal(translated?.label, 'DualSense with waveform haptics');
+  const translated = getConfigSelectOptions('gamepad', {
+    ...context,
+    t: (key: string) =>
+      key === 'config.gamepad_usbip_ds5' ? 'DualSense with waveform haptics' : key,
+  }).find((candidate) => candidate.value === 'usbip_ds5');
+  assert.equal(translated?.label, 'DualSense with waveform haptics');
 
-    for (const platform of ['linux', 'macos']) {
-      assert.equal(
-        getOptions('gamepad', { ...context, platform }).some(
-          (candidate) => candidate.value === 'usbip_ds5',
-        ),
-        false,
-        `${platform} must not offer the Windows USB/IP driver`,
-      );
-    }
-    assert.ok(
-      getOptions('gamepad', { ...context, currentValue: 'future_controller' }).some(
-        (candidate) => candidate.value === 'future_controller',
+  for (const platform of ['linux', 'macos']) {
+    assert.equal(
+      getConfigSelectOptions('gamepad', { ...context, platform }).some(
+        (candidate) => candidate.value === 'usbip_ds5',
       ),
-      'loading a saved controller selection must not silently change it',
+      false,
+      `${platform} must not offer the Windows USB/IP driver`,
     );
   }
+  assert.ok(
+    getConfigSelectOptions('gamepad', { ...context, currentValue: 'future_controller' }).some(
+      (candidate) => candidate.value === 'future_controller',
+    ),
+    'loading a saved controller selection must not silently change it',
+  );
 });
 
 test('Linux keeps common virtual-display policy and hides Windows display internals', () => {
@@ -315,7 +309,7 @@ test('Wayland HDR compatibility is Linux-only and defaults to disabled', () => {
   assert.equal(settingsDefaults.wayland_hdr_compatibility, false);
 });
 
-test('Linux Proton and MangoHUD limiter choices stay aligned with legacy UI', () => {
+test('Linux Proton and MangoHUD limiter choices stay the ones the PC program knows', () => {
   assert.equal(settingsDefaults.frame_limiter_provider, 'auto');
   assert.equal(settingsDefaults.mangohud_limiter_method, 'late');
 
@@ -341,14 +335,14 @@ test('Linux Proton and MangoHUD limiter choices stay aligned with legacy UI', ()
   assert.match(messages.ui.integrations.mangohud.limiterMethodDescription, /frame generation/i);
 
   assert.deepEqual(
-    getLegacyConfigSelectOptions('frame_limiter_provider', {
+    getConfigSelectOptions('frame_limiter_provider', {
       t: (key: string) => key,
       platform: 'linux',
     }).map((option) => option.value),
     ['auto', 'mangohud-proton', 'proton', 'mangohud', 'none'],
   );
   assert.deepEqual(
-    getLegacyConfigSelectOptions('mangohud_limiter_method', {
+    getConfigSelectOptions('mangohud_limiter_method', {
       t: (key: string) => key,
       platform: 'linux',
     }).map((option) => option.value),

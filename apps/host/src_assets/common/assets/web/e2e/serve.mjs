@@ -1,15 +1,15 @@
-// Serves the built settings pages the way the PC program does: the new one under /v2/, the old one everywhere else.
+// Serves the built settings page the way the PC program does (getWebUi and getWebAsset in confighttp.cpp).
 // The tests answer every /api call themselves. Much faster than Vite's development server, which sends hundreds of
-// files per page, and it serves both pages, so the tests of the old one run too.
+// files per page.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// tools/build.py has a folder for the day-to-day build and one for --release. The pages are the same, so the newest will do.
+// tools/build.py has a folder for the day-to-day build and one for --release. The page is the same, so the newest will do.
 const folder = process.env.LS_BUILD || join(homedir(), 'scratch/ls-build/host');
-const made = (pages) => statSync(join(pages, 'v2/index.html'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+const made = (pages) => statSync(join(pages, 'index.html'), { throwIfNoEntry: false })?.mtimeMs ?? 0;
 const built = process.env.LIGHTSPEED_PAGES
   || [`${folder}-daily`, folder].map((at) => join(at, 'assets/web')).sort((a, b) => made(b) - made(a))[0];
 const here = fileURLToPath(new URL('..', import.meta.url));
@@ -26,13 +26,10 @@ function newest(directory) {
   return latest;
 }
 
-// Each page also uses files of the other.
-const change = [here, join(here, '../web-legacy')].map(newest).sort((a, b) => b.time - a.time)[0];
-for (const page of ['v2/index.html', 'index.html']) {
-  if (!existsSync(join(built, page)) || statSync(join(built, page)).mtimeMs < change.time) {
-    console.error(`The built page is older than ${change.file}. Build it first: python tools/build.py host web_ui`);
-    process.exit(1);
-  }
+const change = newest(here);
+if (made(built) < change.time) {
+  console.error(`The built page is older than ${change.file}. Build it first: python tools/build.py host web_ui`);
+  process.exit(1);
 }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
@@ -41,10 +38,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://x').pathname);
-  if (/^\/(api|covers)\//.test(path)) return response.writeHead(404).end();
-  let file = normalize(join(built, path));
+  const isFile = /^\/((assets|images)\/.+|[^/]+\.webmanifest)$/.test(path);
+  if (!isFile && (/^\/(api|assets|covers|images)(\/|$)/.test(path) || extname(path))) return response.writeHead(404).end();
+  const file = normalize(join(built, isFile ? path : 'index.html'));
   if (!file.startsWith(normalize(built)) || !existsSync(file) || statSync(file).isDirectory())
-    file = join(built, path.startsWith('/v2/') ? 'v2/index.html' : 'index.html');
+    return response.writeHead(404).end();
   response.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
   response.end(readFileSync(file));
 }).listen(5173, '127.0.0.1');

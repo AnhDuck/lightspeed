@@ -16,7 +16,7 @@ Sunshine is a single host-side daemon (one process) that:
 - Injects input events (mouse/keyboard/gamepad/touch) into the host (`src/input.cpp` + `moonlight-common-c` packet formats).
 - Exposes multiple “front doors”:
   - The legacy Moonlight/GameStream-compatible stack (`src/nvhttp.cpp`, `src/stream.cpp`, `src/rtsp.cpp`).
-  - The built-in HTTPS Web UI + REST API (`src/confighttp.cpp`) which also hosts the **WebRTC** experimental client and signaling API.
+  - The built-in HTTPS Web UI + REST API (`src/confighttp.cpp`), which also hosts the **WebRTC** signaling API. LightSpeed builds without it, and its browser client was removed on 2026-12-23.
 
 At runtime, Sunshine is fundamentally a set of long-lived service threads (HTTP servers, discovery) plus per-stream capture/encode threads. Cross-thread coordination is done primarily via a shared “mailbox” abstraction (`safe::mail_raw_t`, created in `src/main.cpp`) and per-stream mailboxes.
 
@@ -42,11 +42,9 @@ At runtime, Sunshine is fundamentally a set of long-lived service threads (HTTP 
 
 ### Web UI (Vue + TS)
 
-- `src_assets/common/assets/web/views/WebRtcClientView.vue`: the experimental WebRTC client page (`/webrtc`).
-- `src_assets/common/assets/web/utils/webrtc/client.ts`: browser-side WebRTC session orchestration (`RTCPeerConnection`, ICE, stats).
-- `src_assets/common/assets/web/utils/webrtc/input.ts`: input capture (mouse/keyboard/gamepad) -> JSON messages -> WebRTC data channel.
-- `src_assets/common/assets/web/services/webrtcApi.ts`: HTTP signaling client (`/api/webrtc/sessions/**` + ICE SSE fallback).
-- `src_assets/common/assets/web/types/webrtc.ts`: wire types for WebRTC config, session state, and input payloads.
+- `src_assets/common/assets/web/`: the settings page, served at `/`. `router.ts` lists its addresses, `utils/oldAddresses.ts` where older ones lead now,
+  `configs/settingsSchema.ts` every setting, `api/client.ts` talks to the program (login, CSRF token).
+- `src_assets/common/assets/web/e2e/`: its tests in a real browser (`python tools/test_pages.py`).
 
 ### WebRTC dependency
 
@@ -138,6 +136,8 @@ This matters because the WebRTC signaling is “just another authenticated API s
 ---
 
 ## 5) WebRTC streaming end-to-end (start -> running -> stop)
+
+Removed on 2026-12-23: the browser half described here (every `src_assets/...` file it names; the last commit with it is e063ac8). The C++ half is still there, and off (`SUNSHINE_ENABLE_WEBRTC`).
 
 This section is the complete WebRTC pipeline, from the Web UI button click all the way to encoded frames being pushed into libwebrtc and rendered in the browser.
 

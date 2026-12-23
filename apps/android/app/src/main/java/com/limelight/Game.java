@@ -4206,6 +4206,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 connected = true;
                 connecting = false;
                 connectedAt = android.os.SystemClock.elapsedRealtime();
+                if (prefConfig.enableMultiTouchScreen && !prefConfig.touchscreenTrackpad) {
+                    // Nothing to cancel yet: LightSpeed on the PC takes this as "touch is coming", so the first tap needn't wait for it
+                    conn.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0, 0, 0, 0, 0, MoonBridge.LI_ROT_UNKNOWN);
+                }
                 watchWifi();
                 watchForBlankScreen();
                 updatePipAutoEnter();

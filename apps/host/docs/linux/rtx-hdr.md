@@ -4,7 +4,7 @@ Native Linux builds with CUDA on x86-64 include NVIDIA's pinned VFX TrueHDR
 runtime. This converts SDR capture into HDR10 for FFmpeg NVENC and native
 NVENC and PyroWave streaming; Python is used only to fetch the build dependency, never in
 the live capture/encode loop. The Web UI exposes app opt-in and global tuning
-in both interfaces on Linux NVIDIA hosts.
+on Linux NVIDIA hosts.
 
 Enable HDR in the client, select an NVIDIA encoder, and enable RTX HDR for the
 application. The capture output stays SDR while the stream advertises
@@ -73,7 +73,7 @@ decodes both chroma modes and ranges,
 compares the converted color against an independent native SDK invocation,
 and exercises LUT/cursor composition, live peak changes and SDR fallback.
 Browser coverage checks Linux visibility,
-non-NVIDIA exclusion, live updates and persistence in both interfaces. These
+non-NVIDIA exclusion, live updates and persistence. These
 checks do not establish Windows pixel parity or client/display behavior; the
 reference capture procedure remains in `tools/linux_truehdr/README.md`.
 

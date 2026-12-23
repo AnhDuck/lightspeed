@@ -27,6 +27,9 @@ interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
 
 let csrfToken: string | null = null;
 let csrfRequest: Promise<string> | null = null;
+let sessionRefresh: Promise<boolean> | null = null;
+let signedOut = false;
+let onSignedOut: () => void = () => {};
 
 function isMutation(method: string): boolean {
   return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
@@ -88,10 +91,40 @@ export function clearCsrfToken(): void {
   csrfRequest = null;
 }
 
+/** Called once when the session is over and cannot be renewed. */
+export function whenSignedOut(handler: () => void): void {
+  onSignedOut = handler;
+}
+
+/** After signing in, or on purpose signing out: what whenSignedOut waits for starts anew. */
+export function signedIn(value: boolean): void {
+  signedOut = !value;
+  clearCsrfToken();
+}
+
+/** A session lasts a while. Who chose to stay signed in has a second cookie, which gets them a new one. */
+export function refreshSession(): Promise<boolean> {
+  sessionRefresh ??= apiPost<{ status?: boolean }>('/api/auth/refresh')
+    .then((result) => result?.status === true)
+    .catch(() => false)
+    .finally(() => {
+      sessionRefresh = null;
+    });
+  return sessionRefresh;
+}
+
+/** What the PC program itself said was wrong. */
+export function serverMessage(cause: unknown): string {
+  const payload = cause instanceof ApiError ? cause.payload : null;
+  const error = (payload as { error?: unknown } | null)?.error;
+  return typeof error === 'string' ? error : '';
+}
+
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {},
   retryCsrf = true,
+  renewSession = !path.startsWith('/api/auth/'),
 ): Promise<T> {
   const method = (options.method ?? 'GET').toUpperCase();
   const headers = new Headers(options.headers);
@@ -124,7 +157,14 @@ export async function apiRequest<T>(
       isCsrfFailure(payload)
     ) {
       clearCsrfToken();
-      return apiRequest<T>(path, options, false);
+      return apiRequest<T>(path, options, false, renewSession);
+    }
+    if (response.status === 401 && renewSession && !signedOut) {
+      if (await refreshSession()) return apiRequest<T>(path, options, retryCsrf, false);
+      if (!signedOut) {
+        signedOut = true;
+        onSignedOut();
+      }
     }
     if (response.status === 401 || response.status === 403) clearCsrfToken();
     throw new ApiError('request-failed', response.status, payload);

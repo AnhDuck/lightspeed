@@ -326,8 +326,7 @@ code = code.replace('@LVG_ATTRS@', 'namespace lvg {\n' + lvg_attrs + '}\n')
 
 # The user-facing warning is one sentence everywhere it appears.
 for name in ('src/platform/windows/vhf_gamepad.cpp', 'docs/configuration.md', 'docs/steam_controller.md',
-             'src_assets/common/assets/web/public/assets/locale/en.json',
-             'src_assets/common/assets/web-legacy/public/assets/locale/en.json'):
+             'src_assets/common/assets/web/public/assets/locale/en.json'):
     present = WARNING in read(name)
     print(('PASS ' if present else 'FAIL ') + f'firmware-update warning present in {name}')
     if not present:

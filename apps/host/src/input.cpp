@@ -1419,6 +1419,7 @@ namespace input {
       platf::touch_input_t cancel {};
       cancel.eventType = LI_TOUCH_EVENT_CANCEL_ALL;
       platf::touch_update(input->client_context.get(), {}, cancel);
+      platf::touch_ready(input->client_context.get());
       return;
     }
     if (input->geometry_transport.touch(event, pointer_id, static_cast<bool>(input->touch_port)) == geometry::contact_result_e::suppress) {

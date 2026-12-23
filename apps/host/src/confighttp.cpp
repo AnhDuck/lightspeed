@@ -1611,30 +1611,25 @@ namespace confighttp {
     print_req(request);
 
     const std::string &path = request->path;
-    const std::string_view path_view {path};
     static constexpr std::array reserved_prefixes {"/api"sv, "/assets"sv, "/covers"sv, "/images"sv};
     if (std::ranges::any_of(reserved_prefixes, [&path](std::string_view prefix) {
-          return std::string_view {path}.starts_with(prefix);
+          const std::string_view asked {path};
+          return asked.starts_with(prefix) && (asked.size() == prefix.size() || asked[prefix.size()] == '/');
         })) {
       not_found(response, request);
       return;
     }
 
-    const bool is_v2_route = path_view == "/v2" || path_view.starts_with("/v2/");
-    const bool is_v2_static_path = path_view == "/v2/assets" || path_view.starts_with("/v2/assets/") ||
-                                   path_view == "/v2/images" || path_view.starts_with("/v2/images/");
-    if (is_v2_static_path) {
-      not_found(response, request);
-      return;
-    }
-
     // Missing files should remain 404s. Extension-free paths are client-side
-    // navigation routes and receive the single application shell.
+    // navigation routes and receive the single application shell. LightSpeed: that
+    // also goes for addresses from before 2026-12-23, such as /v2/pair and /pin. The
+    // page itself then goes to the new one (web/router.ts), so nothing here ever
+    // sends a browser to an address that came with the request.
     if (fs::path {path}.has_extension()) {
       not_found(response, request);
       return;
     }
-    serve_web_file(std::move(response), std::move(request), is_v2_route ? "v2/index.html" : "index.html");
+    serve_web_file(std::move(response), std::move(request), "index.html");
   }
 
   /**
@@ -6393,8 +6388,7 @@ namespace confighttp {
     // Static browser assets are public; every state-changing API below still
     // passes through the existing authentication and CSRF gates.
     server.resource["^/(assets|images)/.+$"]["GET"] = getWebAsset;
-    server.resource["^/v2/(assets|images)/.+$"]["GET"] = getWebAsset;
-    server.resource["^/v2/[^/]+\\.webmanifest$"]["GET"] = getWebAsset;
+    server.resource["^/[^/]+\\.webmanifest$"]["GET"] = getWebAsset;
     server.default_resource["GET"] = getWebUi;
     thread_pool_util::ThreadPool blocking_route_pool;
     blocking_route_pool.start(1);
@@ -6593,7 +6587,6 @@ namespace confighttp {
     register_api_route("^/api/token/routes$", "GET", listApiTokenRoutes);
     register_api_route("^/api/token/([a-fA-F0-9]+)$", "DELETE", revokeApiToken);
     // Session validation endpoint used by the web UI to detect HttpOnly session cookies
-    server.resource["^/api-tokens/?$"]["GET"] = getTokenPage;
     register_api_route("^/api/auth/login$", "POST", loginUser);
     register_api_route("^/api/auth/refresh$", "POST", refreshSession);
     register_api_route("^/api/auth/logout$", "POST", logoutUser);
@@ -6645,27 +6638,6 @@ namespace confighttp {
     metadata_route_pool.join();
     webrtc_stream::shutdown_all_sessions();
     // std::jthread (cleanup_thread) auto-joins on destruction, no need for joinable/join
-  }
-
-  /**
-   * @brief Handles the HTTP request to serve the API token management page.
-   *
-   * This function authenticates the incoming request and, if successful,
-   * reads the "api-tokens.html" file from the web directory and sends its
-   * contents as an HTTP response with the appropriate content type.
-   *
-   * @param response The HTTP response object used to send data back to the client.
-   * @param request The HTTP request object containing client request data.
-   */
-  void getTokenPage(resp_https_t response, req_https_t request) {
-    if (!authenticate(response, request)) {
-      return;
-    }
-    print_req(request);
-    std::string content = file_handler::read_file(WEB_DIR "api-tokens.html");
-    SimpleWeb::CaseInsensitiveMultimap headers;
-    headers.emplace("Content-Type", "text/html; charset=utf-8");
-    response->write(content, headers);
   }
 
   /**

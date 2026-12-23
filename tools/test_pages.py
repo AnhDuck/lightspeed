@@ -1,4 +1,5 @@
-"""Test the settings pages in a real browser, both the new and the old one. 4.5 minutes on a laptop from 2017 (n = 1).
+"""Test the settings page in a real browser. While you work, run the tests of what you changed: 39 took 56 s on a laptop from 2017
+(n = 1), everything takes some minutes. GitHub runs all of them before a merge (tools/ci.py).
 
   python tools/build.py host web_ui      # first, after changing a page
   python tools/test_pages.py             # everything
@@ -10,7 +11,6 @@ import subprocess
 import sys
 import urllib.request
 import zipfile
-from concurrent import futures
 from pathlib import Path
 
 import web_pages
@@ -44,20 +44,19 @@ def browser():
 
 def main():
     some = sys.argv[1:]
-    # The type check below reads the old interface's files too, and those need their own packages
-    with futures.ThreadPoolExecutor() as both:
-        npm, *others = both.map(web_pages.packages, [WEB] if some else [WEB, WEB.with_name("web-legacy")])
-    if not npm or not all(others):
+    npm = web_pages.packages(WEB)
+    if not npm:
         sys.exit("The page tests need Node.js with npm, and the packages it installs")
     browser()
     if spent:
         spent.start("page tests")
     npx = "npx.cmd" if os.name == "nt" else "npx"
+    low = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}      # somebody is using this PC
     # Beside each other. The second checks the types in the tests themselves, which Playwright doesn't
-    checks = [] if some else [subprocess.Popen([npm, *what], cwd=WEB) for what in
+    checks = [] if some else [subprocess.Popen([npm, *what], cwd=WEB, **low) for what in
                               (["run", "--silent", "test:unit"], ["exec", "--no", "--", "vue-tsc", "--noEmit", "-p", "tsconfig.app.json"])]
     failed = max([check.wait() for check in checks], default=0)
-    return subprocess.run([npx, "--no-install", "playwright", "test", "--reporter=line", *some], cwd=WEB).returncode or failed
+    return subprocess.run([npx, "--no-install", "playwright", "test", "--reporter=line", *some], cwd=WEB, **low).returncode or failed
 
 
 sys.exit(main())

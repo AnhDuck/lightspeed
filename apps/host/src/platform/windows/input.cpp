@@ -1205,6 +1205,57 @@ namespace platf {
   // These are edge-triggered pointer state flags that should always be cleared next frame
   constexpr auto EDGE_TRIGGERED_POINTER_FLAGS = POINTER_FLAG_DOWN | POINTER_FLAG_UP | POINTER_FLAG_CANCELED | POINTER_FLAG_UPDATE;
 
+  bool create_touch_device(client_input_raw_t *raw) {
+    BOOST_LOG(info) << "Creating virtual touch input device"sv;
+    raw->touch = raw->global->fnCreateSyntheticPointerDevice(PT_TOUCH, ARRAYSIZE(raw->touchInfo), POINTER_FEEDBACK_DEFAULT);
+    if (!raw->touch) {
+      auto err = GetLastError();
+      BOOST_LOG(warning) << "Failed to create virtual touch device: "sv << err;
+    }
+    return raw->touch;
+  }
+
+  /**
+   * @brief Gets a touch device ready before the first tap.
+   * @details Windows takes 40 to 50 ms over the first contact of a new device, and the first tap of every visit used to
+   *          pay for it. A finger that hovers and leaves again does the same and clicks nothing. It hides the mouse
+   *          pointer and takes it along, so it hovers where the pointer is, and the pointer is shown again afterwards.
+   * @param input The client-specific input context.
+   */
+  void touch_ready(client_input_t *input) {
+    auto raw = (client_input_raw_t *) input;
+    CURSORINFO pointer {.cbSize = sizeof(pointer)};
+    if (raw->touch || !raw->global->fnCreateSyntheticPointerDevice || !raw->global->fnInjectSyntheticPointerInput ||
+        !raw->global->fnDestroySyntheticPointerDevice || !GetCursorInfo(&pointer) || !create_touch_device(raw)) {
+      return;
+    }
+
+    POINTER_TYPE_INFO finger {.type = PT_TOUCH};
+    auto &info = finger.touchInfo.pointerInfo;
+    info.pointerType = PT_TOUCH;
+    info.ptPixelLocation = {pointer.ptScreenPos.x - GetSystemMetrics(SM_XVIRTUALSCREEN), pointer.ptScreenPos.y - GetSystemMetrics(SM_YVIRTUALSCREEN)};
+    info.pointerFlags = POINTER_FLAG_INRANGE | POINTER_FLAG_UPDATE;
+    if (!inject_synthetic_pointer_input(raw->global, raw->touch, &finger, 1)) {
+      return;
+    }
+    info.pointerFlags = POINTER_FLAG_UPDATE;
+    inject_synthetic_pointer_input(raw->global, raw->touch, &finger, 1);
+
+    if (pointer.flags == CURSOR_SHOWING) {
+      // Windows hides it a moment after the finger has left
+      task_pool.pushDelayed([at = pointer.ptScreenPos] {
+        CURSORINFO now {.cbSize = sizeof(now)};
+        if (GetCursorInfo(&now) && now.flags == CURSOR_SUPPRESSED && now.ptScreenPos.x == at.x && now.ptScreenPos.y == at.y) {
+          INPUT nudge {.type = INPUT_MOUSE};
+          nudge.mi.dx = 1;
+          nudge.mi.dwFlags = MOUSEEVENTF_MOVE;
+          send_input(nudge);
+          SetCursorPos(at.x, at.y);
+        }
+      }, 100ms);
+    }
+  }
+
   /**
    * @brief Sends a touch event to the OS.
    * @param input The client-specific input context.
@@ -1223,19 +1274,8 @@ namespace platf {
     }
 
     // If there's not already a virtual touch device, create one now
-    if (!raw->touch) {
-      if (touch.eventType != LI_TOUCH_EVENT_CANCEL_ALL) {
-        BOOST_LOG(info) << "Creating virtual touch input device"sv;
-        raw->touch = raw->global->fnCreateSyntheticPointerDevice(PT_TOUCH, ARRAYSIZE(raw->touchInfo), POINTER_FEEDBACK_DEFAULT);
-        if (!raw->touch) {
-          auto err = GetLastError();
-          BOOST_LOG(warning) << "Failed to create virtual touch device: "sv << err;
-          return;
-        }
-      } else {
-        // No need to cancel anything if we had no touch input device
-        return;
-      }
+    if (!raw->touch && (touch.eventType == LI_TOUCH_EVENT_CANCEL_ALL || !create_touch_device(raw))) {
+      return;  // nothing to cancel, or no device
     }
 
     stop_touch_repeat(raw);

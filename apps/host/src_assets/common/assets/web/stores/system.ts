@@ -1,7 +1,8 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 
-import { apiGet, apiPost, clearCsrfToken } from '@/api/client';
+import { apiGet, apiPost, ApiError, refreshSession, signedIn, whenSignedOut } from '@/api/client';
+import { connectionFailed } from '@/composables/useConnection';
 import { hostReadiness, type ReadinessMetadata } from '@/utils/hostReadiness';
 import type { SessionStatus } from '@/types/sessions';
 
@@ -46,7 +47,8 @@ function storedBoolean(key: string, fallback: boolean): boolean {
 }
 
 function readThemePreference(): ThemePreference {
-  const value = localStorage.getItem('vibepollo.theme');
+  // The second is where the settings page before 2026-12-23 kept it.
+  const value = localStorage.getItem('vibepollo.theme') ?? localStorage.getItem('theme');
   return value === 'dark' || value === 'light' || value === 'auto' ? value : 'auto';
 }
 
@@ -64,7 +66,8 @@ export const useSystemStore = defineStore('system', () => {
 
   const needsSetup = computed(() => !auth.value.credentials_configured);
   const needsLogin = computed(() => auth.value.credentials_configured && auth.value.login_required);
-  const canUseApp = computed(() => !needsSetup.value && !needsLogin.value);
+  /** The session ended by itself: the page stays as it is behind the login, with what was not saved yet. */
+  const sessionExpired = ref(false);
   const isStreaming = computed(() =>
     Boolean(session.value?.appRunning || (session.value?.activeSessions ?? 0) > 0),
   );
@@ -142,11 +145,13 @@ export const useSystemStore = defineStore('system', () => {
     applyTheme();
     try {
       await fetchAuthStatus();
+      if (needsLogin.value && (await refreshSession())) await fetchAuthStatus();
       // Display capability discovery can wait on the driver during pause or
       // topology changes. Authentication is sufficient to open the UI.
       void refreshHost();
-    } catch {
+    } catch (cause) {
       error.value = 'ui.system.unreachable';
+      if (!(cause instanceof ApiError)) connectionFailed();
     } finally {
       booting.value = false;
     }
@@ -158,8 +163,9 @@ export const useSystemStore = defineStore('system', () => {
       remember_me: rememberMe,
       username,
     });
-    clearCsrfToken();
+    signedIn(true);
     await fetchAuthStatus();
+    sessionExpired.value = false;
     void refreshHost();
   }
 
@@ -175,7 +181,7 @@ export const useSystemStore = defineStore('system', () => {
       newPassword: password,
       newUsername: username,
     });
-    clearCsrfToken();
+    signedIn(true);
     await fetchAuthStatus();
   }
 
@@ -183,12 +189,26 @@ export const useSystemStore = defineStore('system', () => {
     try {
       await apiPost('/api/auth/logout');
     } finally {
-      clearCsrfToken();
+      signedIn(false);
+      sessionExpired.value = false;
       metadata.value = null;
       session.value = null;
       await fetchAuthStatus();
     }
   }
+
+  whenSignedOut(() => {
+    sessionExpired.value = true;
+    auth.value = { ...auth.value, authenticated: false, login_required: true };
+    // Perhaps they signed in again in another tab, or somebody removed the password
+    void fetchAuthStatus()
+      .then(() => {
+        if (needsLogin.value || needsSetup.value) return;
+        signedIn(true);
+        sessionExpired.value = false;
+      })
+      .catch(() => {});
+  });
 
   const media = window.matchMedia('(prefers-color-scheme: light)');
   media.addEventListener('change', () => {
@@ -199,7 +219,6 @@ export const useSystemStore = defineStore('system', () => {
     applyTheme,
     auth,
     booting,
-    canUseApp,
     createCredentials,
     error,
     fetchAuthStatus,
@@ -218,6 +237,7 @@ export const useSystemStore = defineStore('system', () => {
     refreshHost,
     restartRequired,
     session,
+    sessionExpired,
     setTheme,
     theme,
     toggleNav,

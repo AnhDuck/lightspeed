@@ -1,9 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { movedTo } from '@/utils/oldAddresses';
 import OverviewView from '@/views/OverviewView.vue';
 
 const ApplicationView = () => import('@/views/ApplicationView.vue');
 const ApiTokensView = () => import('@/views/ApiTokensView.vue');
-const BrowserStreamView = () => import('@/views/BrowserStreamView.vue');
 const DevicesView = () => import('@/views/DevicesView.vue');
 const IntegrationsView = () => import('@/views/IntegrationsView.vue');
 const LibraryView = () => import('@/views/LibraryView.vue');
@@ -15,23 +15,13 @@ const SettingsView = () => import('@/views/SettingsView.vue');
 const StatsView = () => import('@/views/StatsView.vue');
 
 const router = createRouter({
-  history: createWebHistory('/v2/'),
+  history: createWebHistory('/'),
   routes: [
     {
       path: '/',
       name: 'overview',
       component: OverviewView,
       meta: { titleKey: 'ui.nav.overview' },
-    },
-    {
-      path: '/stream',
-      name: 'browser-stream',
-      component: BrowserStreamView,
-      meta: { titleKey: 'ui.nav.browser_stream' },
-    },
-    {
-      path: '/webrtc',
-      redirect: '/stream',
     },
     {
       path: '/library',
@@ -68,10 +58,6 @@ const router = createRouter({
       name: 'stats',
       component: StatsView,
       meta: { titleKey: 'ui.nav.stats' },
-    },
-    {
-      path: '/sessions',
-      redirect: '/stats',
     },
     {
       path: '/integrations',
@@ -116,6 +102,34 @@ const router = createRouter({
     if (to.path === from.path) return undefined;
     return { top: 0 };
   },
+});
+
+router.beforeEach((to) => {
+  const moved = movedTo(to.path, to.query, to.hash);
+  if (moved === null) return true;
+  const address = router.resolve(moved);
+  return {
+    path: address.path,
+    // What belongs to the old settings page means nothing here
+    query: Object.fromEntries(
+      Object.entries(to.query).filter(([key]) => key !== 'sec' && key !== 'jump'),
+    ),
+    hash: address.hash || (to.hash === '#logs' ? '' : to.hash),
+    replace: true,
+  };
+});
+
+// After an update of the PC program an open page asks for parts that no longer exist. Loading it again gets the new page, once.
+const RELOADED = 'vibepollo.reloaded-for-update';
+router.onError((error, to) => {
+  if (!/dynamically imported module|module script failed|preload CSS/i.test(String(error))) return;
+  const again = sessionStorage.getItem(RELOADED) !== null;
+  if (again) sessionStorage.removeItem(RELOADED);
+  else sessionStorage.setItem(RELOADED, '1');
+  window.location.assign(again ? '/' : router.resolve(to.fullPath).href);
+});
+router.afterEach((_to, _from, failure) => {
+  if (!failure) sessionStorage.removeItem(RELOADED);
 });
 
 export default router;

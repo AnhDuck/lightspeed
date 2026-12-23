@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import TokenTester from '@/components/tokens/TokenTester.vue';
 import { ApiError, apiDelete, apiGet, apiPost } from '@/api/client';
 import {
   AppButton,
@@ -86,6 +87,9 @@ const filteredRoutes = computed(() => {
 
 const selectedRoute = computed(() => routeCatalog.value.find((route) => route.path === draft.path));
 
+const readablePaths = computed(() =>
+  routeCatalog.value.filter((route) => route.methods.includes('GET')).map((route) => route.path),
+);
 const availableMethods = computed(() => selectedRoute.value?.methods ?? []);
 const canAddScope = computed(
   () => Boolean(draft.path) && draft.methods.length > 0 && availableMethods.value.length > 0,
@@ -749,6 +753,8 @@ onBeforeUnmount(() => {
           </article>
         </div>
       </section>
+
+      <TokenTester :paths="readablePaths" :created="createdToken" />
     </div>
 
     <dialog

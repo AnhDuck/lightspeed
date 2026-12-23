@@ -15,6 +15,8 @@ import WindowsDisplayStatus from '@/components/settings/WindowsDisplayStatus.vue
 import { applyDummyPlugVsyncChange, dummyPlugVsyncState } from '@/utils/displayHealth';
 
 import { ApiError, apiGet, apiPatch, apiPost } from '@/api/client';
+import DisplayExclusions from '@/components/settings/DisplayExclusions.vue';
+import SyncLimiterComparison from '@/components/settings/SyncLimiterComparison.vue';
 import DisplayModeOverrides from '@/components/settings/DisplayModeOverrides.vue';
 import DisplayRecoverySettings from '@/components/settings/DisplayRecoverySettings.vue';
 import GlobalPrepCommands from '@/components/settings/GlobalPrepCommands.vue';
@@ -229,6 +231,10 @@ const isLinuxHost = computed(() =>
     .toLocaleLowerCase()
     .includes('linux'),
 );
+const onWindows10 = computed(() => {
+  const build = Number(hostMetadata.value.windows_build_number ?? 0);
+  return isWindowsHost.value && build > 0 && build < 22000;
+});
 const virtualDisplayUnavailable = computed(
   () =>
     isLinuxHost.value &&
@@ -260,9 +266,9 @@ const physicalDisplayDescription = computed(() =>
   ),
 );
 
-const displayDeviceOptions = computed(() => {
+const attachedDisplays = computed(() => {
   const seen = new Set<string>();
-  const options = displayDevices.value.flatMap((device) => {
+  return displayDevices.value.flatMap((device) => {
     const value = String(device.device_id ?? device.display_name ?? '').trim();
     if (!value || seen.has(value)) return [];
     seen.add(value);
@@ -279,8 +285,11 @@ const displayDeviceOptions = computed(() => {
           : ` (${t('config.app_display_status_inactive')})`;
     return [{ label: `${friendly} - ${value}${suffix}`, value }];
   });
+});
+const displayDeviceOptions = computed(() => {
+  const options = [...attachedDisplays.value];
   const current = String(values.output_name ?? '').trim();
-  if (current && !seen.has(current)) {
+  if (current && !options.some((option) => option.value === current)) {
     options.unshift({
       label: t('ui.application.options.currentValue', { value: current }),
       value: current,
@@ -660,6 +669,8 @@ function fieldWarningIsVisible(field: SettingsField): boolean {
   if (!field.warningKey) return false;
   if (field.key === 'capture')
     return linuxVirtualCaptureWarning(hostPlatform.value, values.capture);
+  if (field.key === 'dd_configuration_option' && !isWindowsHost.value) return false;
+  if (field.warningFor) return values[field.key] === field.warningFor;
   return field.kind === 'boolean' ? isTrue(values[field.key]) : Number(values[field.key]) > 0;
 }
 
@@ -979,7 +990,17 @@ async function focusLinkedField(): Promise<void> {
     return;
   }
   if (!id.startsWith('setting-')) return;
-  const element = document.getElementById(id);
+  let element = document.getElementById(id);
+  if (!element && !route.query.category) {
+    // The address names only the setting: go to the page that is about it, not to the shortcut.
+    const home = [...settingsCategories].reverse().find((item) =>
+      item.groups.some((group) => group.fields.some((field) => `setting-${field.key}` === id)),
+    );
+    if (!home) return;
+    activeCategory.value = home.id;
+    await nextTick();
+    element = document.getElementById(id);
+  }
   for (let parent = element?.parentElement; parent; parent = parent.parentElement) {
     if (parent instanceof HTMLDetailsElement) parent.open = true;
   }
@@ -1171,6 +1192,15 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
             @refresh="refreshDisplayStatus"
           />
 
+          <InlineAlert
+            v-if="onWindows10 && !isSearching && ['everyday', 'display'].includes(activeCategory)"
+            class="settings-section__alert"
+            tone="warning"
+            :title="t('config.win10_notice_title')"
+          >
+            {{ t('config.win10_notice_body') }}
+          </InlineAlert>
+
           <section
             v-for="group in filteredGroups"
             :key="`${group.categoryId}-${group.id}`"
@@ -1208,9 +1238,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
                   :key="field.key"
                   :label="fieldLabel(field)"
                   :control-id="
-                    ['display-recovery', 'mode-remapping', 'command-preparations'].includes(
-                      field.kind,
-                    )
+                    [
+                      'display-recovery',
+                      'display-exclusions',
+                      'mode-remapping',
+                      'command-preparations',
+                    ].includes(field.kind)
                       ? undefined
                       : `setting-${field.key}`
                   "
@@ -1234,6 +1267,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
                           ? t('ui.settings.legacy_fec_zero')
                           : t(field.warningKey ?? '')
                       }}</span
+                    >
+                    <span v-if="field.noteKey" class="settings-row__note">{{
+                      t(field.noteKey)
+                    }}</span>
+                    <a
+                      v-if="field.link"
+                      class="settings-row__note"
+                      :href="field.link.href"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ t(field.link.labelKey) }}</a
                     >
                     <span v-if="dependencyHint(field)" :id="`setting-${field.key}-dependency`">{{
                       dependencyHint(field)
@@ -1308,12 +1352,27 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
                     :resolution-mode="String(values.dd_resolution_option ?? 'auto')"
                     :refresh-mode="String(values.dd_refresh_rate_option ?? 'auto')"
                     :simple="field.simple"
+                    :preparation-off="values.dd_configuration_option === 'disabled'"
+                    @enable-preparation="values.dd_configuration_option = 'verify_only'"
                     @update:model-value="values[field.key] = $event"
                     @validity-change="displayOverridesValid = $event"
                   />
 
+                  <DisplayExclusions
+                    v-else-if="field.kind === 'display-exclusions'"
+                    :id="`setting-${field.key}`"
+                    tabindex="-1"
+                    :model-value="values[field.key]"
+                    :displays="attachedDisplays"
+                    :labelled-by="`setting-${field.key}-label`"
+                    @update:model-value="values[field.key] = $event"
+                    @vue:mounted="loadDisplayDevices()"
+                  />
+
                   <DisplayRecoverySettings
                     v-else-if="field.kind === 'display-recovery'"
+                    :id="`setting-${field.key}`"
+                    tabindex="-1"
                     :maintenance-available="displayMaintenanceAvailable"
                     :hotkey="values.dd_snapshot_restore_hotkey"
                     :modifiers="values.dd_snapshot_restore_hotkey_modifiers"
@@ -1377,6 +1436,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
                   />
                 </SettingRow>
               </div>
+              <SyncLimiterComparison
+                v-if="group.fields.some((field) => field.key === 'rtss_frame_limit_type')"
+              />
               <InlineAlert
                 v-if="group.id === 'display_driver' && isWindowsHost && dummyPlugVsync.active"
                 class="settings-section__alert"
@@ -1775,6 +1837,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
   background: var(--vs-color-bg-surface);
 }
 
+.settings-row__note {
+  display: block;
+  margin-top: var(--vs-space-8);
+}
 .settings-row__warning {
   display: block;
   margin-top: var(--vs-space-8);

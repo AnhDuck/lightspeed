@@ -83,7 +83,7 @@ test('Linux Everyday presents essentials and preserves unrelated values when sav
     nvenc_twopass: 'full_res',
     dd_manual_resolution: '2560x1440',
   });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.getByText('Display readiness')).toBeVisible();
   await expect(page.getByText('Configured for direct capture')).toBeVisible();
   await expect(page.locator('#setting-virtual_display_mode option').first()).toHaveAttribute(
@@ -114,7 +114,7 @@ test('Everyday restores impactful choices and shares drafts with detailed catego
     nvenc_twopass: 'full_res',
     dd_paused_virtual_display_timeout_secs: 1234,
   });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#settings-group-everyday-everyday_encoding summary').click();
   await page.locator('#settings-group-everyday-everyday_recovery summary').click();
   await page.locator('#settings-group-everyday-everyday_compatibility summary').click();
@@ -159,7 +159,7 @@ test('Everyday encoder presets follow automatic GPU selection and explicit overr
   await host(page, 'windows', { capture: '' }, true, undefined, {
     gpus: [{ description: 'NVIDIA GPU', vendor_id: 0x10de, dedicated_video_memory: 8192 }],
   });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#settings-group-everyday-everyday_encoding summary').click();
   await expect(page.locator('#setting-nvenc_preset')).toBeVisible();
   await expect(page.locator('#setting-qsv_preset')).toHaveCount(0);
@@ -176,7 +176,7 @@ test('Everyday integrates Linux pacing tools and Remote Monitor with the shared 
   page,
 }) => {
   const patches = await host(page);
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(
     page.locator('#setting-frame_limiter_auto_virtual_framegen option[value="vrr"]'),
   ).toHaveCount(0);
@@ -186,7 +186,7 @@ test('Everyday integrates Linux pacing tools and Remote Monitor with the shared 
   const libraries = page.getByRole('navigation', { name: 'Game library integrations' });
   await expect(libraries.getByRole('link', { name: 'Steam' })).toHaveAttribute(
     'href',
-    '/v2/integrations#integration-steam',
+    '/integrations#integration-steam',
   );
   await expect(libraries.getByRole('link', { name: 'Lutris' })).toBeVisible();
   await expect(libraries.getByRole('link', { name: /Playnite/ })).toHaveCount(0);
@@ -221,7 +221,7 @@ test('Everyday integrates Windows RTSS and Lossless Scaling paths', async ({ pag
       },
     }),
   );
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#settings-group-everyday-everyday_integrations summary').click();
   await expect(page.locator('#setting-mangohud_preset')).toHaveCount(0);
   await expect(page.locator('#setting-rtss_install_path')).toBeVisible();
@@ -229,7 +229,7 @@ test('Everyday integrates Windows RTSS and Lossless Scaling paths', async ({ pag
   const playnite = page
     .getByRole('navigation', { name: 'Game library integrations' })
     .getByRole('link', { name: /Playnite/ });
-  await expect(playnite).toHaveAttribute('href', '/v2/integrations#integration-playnite');
+  await expect(playnite).toHaveAttribute('href', '/integrations#integration-playnite');
   await expect(page.locator('#setting-frame_limiter_provider option[value="proton"]')).toHaveCount(
     0,
   );
@@ -255,7 +255,7 @@ test('Windows identifies unsupported saved providers without silently rewriting 
   page,
 }) => {
   const patches = await host(page, 'windows', { frame_limiter_provider: 'proton' });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#settings-group-everyday-everyday_integrations summary').click();
   await expect(page.locator('#setting-frame_limiter_provider')).toHaveValue('proton');
   await expect(page.locator('#setting-frame_limiter_provider option:checked')).toHaveText(
@@ -275,7 +275,7 @@ test('legacy saved FEC zero preserves unrelated saves and can be corrected expli
   page,
 }) => {
   const patches = await host(page, 'linux', { fec_percentage: 0, pyrowave: true });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#setting-pyrowave').uncheck();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect.poll(() => patches.length).toBe(1);
@@ -300,7 +300,7 @@ test('legacy saved FEC zero preserves unrelated saves and can be corrected expli
 
 test('standard FEC rejects zero while PyroWave critical FEC saves zero', async ({ page }) => {
   const patches = await host(page, 'linux', { pyrowave_critical_fec_percentage: 20 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#settings-group-everyday-everyday_encoding summary').click();
   await page.locator('#setting-fec_percentage').fill('0');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
@@ -325,7 +325,7 @@ test('settings deep links open advanced encoders and back navigation preserves d
   page,
 }) => {
   await host(page, 'linux', { encoder: 'vaapi' });
-  await page.goto('/v2/settings?category=video#setting-vaapi_strict_rc_buffer');
+  await page.goto('/settings?category=video#setting-vaapi_strict_rc_buffer');
   await expect(page.locator('#setting-vaapi_strict_rc_buffer')).toBeVisible();
   await page.locator('#setting-vaapi_strict_rc_buffer').check();
   await page.getByRole('button', { name: 'Everyday setup', exact: true }).click();
@@ -335,10 +335,10 @@ test('settings deep links open advanced encoders and back navigation preserves d
 
 test('Windows keeps automatic smoothness and platform-specific controls', async ({ page }) => {
   await host(page, 'windows');
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.locator('#setting-frame_limiter_auto_virtual_framegen')).toBeVisible();
   await expect(page.getByText('Display readiness')).toHaveCount(0);
-  await page.goto('/v2/settings?category=display');
+  await page.goto('/settings?category=display');
   await expect(page.locator('#setting-dd_use_sunshine_virtual_display_driver')).toBeVisible();
 });
 
@@ -346,7 +346,7 @@ test('unavailable virtual screens explain repair and keep physical selection ava
   page,
 }) => {
   await host(page, 'linux', {}, false);
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.getByText('Setup needs attention', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Open Linux setup and troubleshooting' }),
@@ -361,7 +361,7 @@ test('HTTP save rejection retains the draft', async ({ page }) => {
     if (route.request().method() === 'PATCH') await route.fulfill({ json: { status: false } });
     else await route.fallback();
   });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#setting-pyrowave').uncheck();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.locator('#setting-pyrowave')).not.toBeChecked();
@@ -372,7 +372,7 @@ for (const width of [390, 768, 1100, 1440]) {
   test(`settings and save bar fit at ${width}px`, async ({ page }) => {
     await host(page);
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/v2/settings');
+    await page.goto('/settings');
     await expect(page.locator('#setting-pyrowave')).toBeVisible();
     await page.locator('#setting-pyrowave').uncheck();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -397,7 +397,7 @@ test('bulk unpair requires a confirmation and calls the existing endpoint', asyn
     calls++;
     await route.fulfill({ json: { status: true } });
   });
-  await page.goto('/v2/devices');
+  await page.goto('/devices');
   await page.getByRole('button', { name: 'Unpair all devices' }).click();
   expect(calls).toBe(0);
   await page.getByRole('dialog').getByRole('button', { name: 'Unpair all devices' }).click();
@@ -406,7 +406,7 @@ test('bulk unpair requires a confirmation and calls the existing endpoint', asyn
 
 test('Windows maintenance uses server-directed download markup', async ({ page }) => {
   await host(page, 'windows');
-  await page.goto('/v2/maintenance');
+  await page.goto('/maintenance');
   const link = page.getByRole('link', { name: 'Download logs bundle' });
   await expect(link).toBeVisible();
   await expect(link).toHaveAttribute('href', '/api/logs/export');
@@ -436,7 +436,7 @@ for (const entryPoint of ['maintenance', 'logs']) {
         body: archive,
       });
     });
-    await page.goto(`/v2/${entryPoint}`);
+    await page.goto(`/${entryPoint}`);
     const downloadStarted = page.waitForEvent('download');
     await page
       .getByRole(entryPoint === 'maintenance' ? 'link' : 'button', { name: 'Download logs bundle' })
@@ -446,13 +446,13 @@ for (const entryPoint of ['maintenance', 'logs']) {
     expect(await download.failure()).toBeNull();
     expect(await readFile((await download.path())!)).toEqual(archive);
     expect(requests).toEqual([{ method: 'GET', cookie: 'session=log-bundle-test' }]);
-    await expect(page).toHaveURL(`/v2/${entryPoint}`);
+    await expect(page).toHaveURL(`/${entryPoint}`);
   });
 }
 
 test('Linux maintenance offers logs and display setup', async ({ page }) => {
   await host(page);
-  await page.goto('/v2/maintenance');
+  await page.goto('/maintenance');
   await expect(page.getByRole('link', { name: 'Open and download logs' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Display settings' })).toBeVisible();
   await expect(page.getByText('Updates and release notes', { exact: true })).toBeVisible();
@@ -462,7 +462,7 @@ for (const theme of ['dark', 'light']) {
   test(`${theme} theme and keyboard switches remain usable`, async ({ page }) => {
     await host(page);
     await page.addInitScript((theme) => localStorage.setItem('vibepollo.theme', theme), theme);
-    await page.goto('/v2/settings');
+    await page.goto('/settings');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.locator('#setting-pyrowave').focus();
     await page.keyboard.press('Space');
@@ -475,7 +475,7 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
-test('all canonical v2 pages render without client-side exceptions', async ({ page }) => {
+test('all pages render without client-side exceptions', async ({ page }) => {
   await host(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -489,10 +489,9 @@ test('all canonical v2 pages render without client-side exceptions', async ({ pa
     'integrations',
     'logs',
     'api-tokens',
-    'stream',
     'maintenance',
   ]) {
-    await page.goto(`/v2/${path}`);
+    await page.goto(`/${path}`);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('main h1')).toBeVisible();
   }
@@ -501,7 +500,7 @@ test('all canonical v2 pages render without client-side exceptions', async ({ pa
 
 test('Linux integration metadata exposes Steam controls', async ({ page }) => {
   await host(page);
-  await page.goto('/v2/integrations');
+  await page.goto('/integrations');
   await expect(page.locator('.integration-row--steam')).toBeVisible();
   await expect(page.locator('#steam-auto-sync')).toBeVisible();
 });
@@ -510,7 +509,7 @@ test('search reaches integration settings and Linux adapters accept a render-dev
   page,
 }) => {
   const patches = await host(page);
-  await page.goto('/v2/settings?category=display#setting-adapter_name');
+  await page.goto('/settings?category=display#setting-adapter_name');
   await page.locator('#setting-adapter_name').fill('/dev/dri/renderD129');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect.poll(() => patches.length).toBe(1);
@@ -518,13 +517,13 @@ test('search reaches integration settings and Linux adapters accept a render-dev
   await page.getByRole('searchbox', { name: 'Search settings' }).fill('lutris');
   await expect(page.locator('.settings-destinations a')).toHaveAttribute(
     'href',
-    '/v2/integrations#integration-lutris',
+    '/integrations#integration-lutris',
   );
 });
 
-test('Windows Playnite policies load and save inside v2', async ({ page }) => {
+test('Windows Playnite policies load and save', async ({ page }) => {
   const patches = await host(page, 'windows');
-  await page.goto('/v2/integrations#playnite-policies');
+  await page.goto('/integrations#playnite-policies');
   await expect(page.locator('#playnite_auto_sync')).toBeVisible();
   await page.locator('#playnite_auto_sync').uncheck();
   await page
@@ -538,7 +537,7 @@ test('Windows Playnite policies load and save inside v2', async ({ page }) => {
 test('mobile navigation traps focus and returns it to the menu button', async ({ page }) => {
   await host(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   const menu = page.getByRole('button', { name: 'Open navigation' });
   await menu.click();
   await expect(page.locator('#app-navigation')).toHaveAttribute('aria-modal', 'true');
@@ -555,7 +554,7 @@ test('failed configuration load keeps editing unavailable until retry succeeds',
     if (failed) await route.fulfill({ status: 503, json: { status: false } });
     else await route.fallback();
   });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page.locator('#setting-pyrowave')).toHaveCount(0);
   failed = false;
@@ -579,7 +578,7 @@ test('edits made during a settings save remain unsaved', async ({ page }) => {
     await pending;
     await route.fulfill({ json: { status: true } });
   });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#setting-pyrowave').uncheck();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect.poll(() => started).toBe(true);
@@ -599,7 +598,7 @@ test('physical screen controls fit with long output names at intermediate widths
       'An unusually long display name with a persistent device identifier - ' + 'a'.repeat(100),
   });
   await page.setViewportSize({ width: 1100, height: 900 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await expect(page.locator('#setting-output_name')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const row = page.locator('#setting-output_name');
@@ -614,7 +613,7 @@ test('settings reflow at a 200% zoom-equivalent viewport with forced colors and 
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   // Browser zoom halves the CSS viewport; CSS zoom alone does not update media queries.
   await page.setViewportSize({ width: 640, height: 450 });
-  await page.goto('/v2/settings');
+  await page.goto('/settings');
   await page.locator('#setting-pyrowave').focus();
   await page.keyboard.press('Space');
   await expect(page.locator('#setting-pyrowave')).not.toBeChecked();
@@ -649,7 +648,7 @@ test('MangoHud saves preserve later edits and report rejected requests', async (
     if (call === 1) await pending;
     await route.fulfill({ json: { status: call === 1 } });
   });
-  await page.goto('/v2/integrations#integration-mangohud');
+  await page.goto('/integrations#integration-mangohud');
   await page.locator('#mangohud-fps-limit').fill('90');
   const section = page.locator('section[aria-labelledby="mangohud-settings-heading"]');
   await section.getByRole('button', { name: 'Apply', exact: true }).click();
@@ -669,7 +668,7 @@ test('mobile navigation keeps hidden controls out of the tab order and releases 
 }) => {
   await host(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/v2/');
+  await page.goto('/');
   const menu = page.getByRole('button', { name: 'Open navigation' });
   const navigation = page.locator('#app-navigation');
   await menu.focus();
@@ -695,7 +694,7 @@ test('appearance controls persist the chosen theme and follow system appearance'
 }) => {
   await host(page);
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/v2/');
+  await page.goto('/');
   const appearance = page.getByRole('group', { name: 'Appearance' });
   await appearance.getByRole('button', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -715,11 +714,11 @@ test('overview leads with readiness and keeps display guidance available on dema
   page,
 }) => {
   await host(page);
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ready to stream' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Pair a device', exact: true })).toHaveAttribute(
     'href',
-    '/v2/pair',
+    '/pair',
   );
   await expect(page.locator('.linux-capture')).not.toHaveAttribute('open', '');
   await page.locator('.linux-capture > summary').click();
@@ -730,11 +729,11 @@ test('overview leads with readiness and keeps display guidance available on dema
 
 test('overview shows repair guidance when display setup is unavailable', async ({ page }) => {
   await host(page, 'linux', {}, false);
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Needs attention', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Review setup', exact: true })).toHaveAttribute(
     'href',
-    '/v2/settings?category=display',
+    '/settings?category=display',
   );
   await expect(
     page.getByRole('link', { name: 'Open Linux setup and troubleshooting' }),
@@ -749,7 +748,7 @@ test('unknown readiness and unavailable utilization do not render as successful 
   await localRoute(page, '**/api/host/stats', (route) =>
     route.fulfill({ json: { cpu_percent: -1, gpu_percent: null } }),
   );
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.locator('.readiness-panel')).toHaveAttribute('data-tone', 'neutral');
   await expect(page.locator('.metric-grid dd')).toHaveText([
     'Unavailable',
@@ -805,7 +804,7 @@ for (const available of [false, true]) {
           })
         : route.fulfill({ status: 404, json: { error: 'Configured cover unavailable' } }),
     );
-    await page.goto('/v2/library/11111111-2222-4333-8444-555555555555');
+    await page.goto('/library/11111111-2222-4333-8444-555555555555');
     await expect(page.locator('#app-image-path')).toHaveValue('C:/covers/custom.png');
     await expect(
       page.getByText(/Custom Moonlight covers need a readable PNG file no larger than 16 MiB/),
@@ -826,7 +825,7 @@ test('library placeholders preserve search, keyboard selection, and list prefere
 }) => {
   await host(page);
   await libraryWithMissingCovers(page);
-  await page.goto('/v2/library');
+  await page.goto('/library');
   await expect(page.locator('.library-item__artwork-fallback')).toHaveCount(3);
   await expect(
     page.locator('.library-item__source').filter({ hasText: 'Steam managed' }),
@@ -853,7 +852,7 @@ for (const width of [320, 390, 768, 1100, 1440]) {
     await libraryWithMissingCovers(page);
     await page.setViewportSize({ width, height: 900 });
     for (const path of ['', 'library', 'library/new', 'devices']) {
-      await page.goto(`/v2/${path}`);
+      await page.goto(`/${path}`);
       await expect(page.locator('main h1')).toBeVisible();
       await expect(page.locator('.vs-loading-skeleton')).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
@@ -879,7 +878,7 @@ test('a failed performance refresh retains the sample and visibly marks it as st
           json: { cpu_percent: 12, gpu_percent: 8, ram_percent: 24, vram_percent: 11 },
         }),
   );
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.locator('.metric-grid dd').first()).toHaveText('12%');
   unavailable = true;
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -899,7 +898,7 @@ for (const platform of ['linux', 'windows']) {
     page.on('request', (request) => {
       requests.push(new URL(request.url()).pathname);
     });
-    await page.goto('/v2/library/new');
+    await page.goto('/library/new');
     await page.locator('#app-name').fill('A new game');
     await expect(page.getByRole('button', { name: 'Browse games', exact: true })).toBeVisible();
     if (platform === 'linux') {
@@ -970,7 +969,7 @@ for (const platform of ['windows', 'linux']) {
         },
       }),
     );
-    await page.goto('/v2/library/new');
+    await page.goto('/library/new');
     await page.locator('#app-name').fill('Portal');
     const result = page.getByRole('option', {
       name: platform === 'windows' ? 'Portal Playnite · Steam' : 'Portal Steam · Lutris',
@@ -1018,7 +1017,7 @@ test('game library setup supports multiple Windows libraries without enabling St
   await localRoute(page, '**/api/playnite/status', (route) =>
     route.fulfill({ json: { installed: true, active: true } }),
   );
-  await page.goto('/v2/library');
+  await page.goto('/library');
   await page.getByRole('button', { name: 'Library manager settings', exact: true }).click();
   const dialog = page.getByRole('dialog', {
     name: /Setup Game Library Integration|Library manager settings/,
@@ -1070,7 +1069,7 @@ test('saving a Steam selection waits for its prepared cover', async ({ page }) =
       json: route.request().method() === 'POST' ? { status: true } : { apps: [] },
     });
   });
-  await page.goto('/v2/library/new');
+  await page.goto('/library/new');
   await page.locator('#app-name').fill('Portal');
   await page.getByRole('option', { name: 'Portal Steam', exact: true }).click();
   await page.getByRole('button', { name: 'Save application', exact: true }).first().click();
@@ -1092,11 +1091,11 @@ test('encoder failures direct the overview to diagnostics', async ({ page }) => 
       },
     }),
   );
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Needs attention', exact: true })).toBeVisible();
   await expect(page.locator('.readiness-panel .button--primary')).toHaveAttribute(
     'href',
-    '/v2/logs',
+    '/logs',
   );
 });
 
@@ -1107,7 +1106,7 @@ test('unavailable Linux providers are neither offered nor called', async ({ page
     if (/\/api\/(steam|lutris|frame-limiter)\//.test(request.url()))
       providerRequests.push(request.url());
   });
-  await page.goto('/v2/integrations');
+  await page.goto('/integrations');
   await expect(
     page.locator('#integration-steam, #integration-lutris, #integration-mangohud'),
   ).toHaveCount(0);
@@ -1145,7 +1144,7 @@ for (const width of [390, 1440]) {
         await route.fulfill({ json: { status: true } });
       } else await route.fulfill({ json: { apps: [original] } });
     });
-    await page.goto(`/v2/library/${uuid}`);
+    await page.goto(`/library/${uuid}`);
     await expect(page.locator('#app-allow-client-commands')).toHaveValue('false');
     await expect(page.locator('#app-use-app-identity')).toHaveValue('false');
     await expect(page.locator('#app-gamepad')).toHaveValue('legacy-custom-controller');
@@ -1187,7 +1186,7 @@ test('app behavior validates edited scaling and can return explicit options to d
         json: { apps: [{ uuid, name: 'Defaults', cmd: '', 'allow-client-commands': false }] },
       });
   });
-  await page.goto(`/v2/library/${uuid}`);
+  await page.goto(`/library/${uuid}`);
   await page.locator('#app-allow-client-commands').selectOption('');
   await page.locator('#app-scale-factor').fill('0');
   await page.getByRole('button', { name: 'Save application', exact: true }).first().click();
@@ -1206,63 +1205,20 @@ test('app behavior validates edited scaling and can return explicit options to d
 });
 
 for (const platform of ['windows', 'linux']) {
-  test(`classic game library setup and search work on ${platform}`, async ({ page }) => {
-    const patches = await host(page, platform, {}, true, { steam: true, lutris: platform === 'linux' });
+  test(`game library setup turns on Steam beside the ${platform} library`, async ({ page }) => {
+    const patches = await host(page, platform, {}, true, {
+      steam: true,
+      lutris: platform === 'linux',
+    });
     await localRoute(page, '**/api/playnite/status', (route) =>
       route.fulfill({ json: { installed: true, active: true } }),
     );
-    await localRoute(page, '**/api/playnite/games', (route) =>
-      route.fulfill({ json: [{ id: 'pn-portal', name: 'Portal', installed: true }] }),
-    );
-    await localRoute(page, '**/api/steam/games*', (route) =>
-      route.fulfill({
-        json: {
-          games: [
-            {
-              appid: 400,
-              name: 'Portal',
-              installed: true,
-              artwork_client_path: 'C:/covers/steam_400.png',
-            },
-          ],
-        },
-      }),
-    );
-    await localRoute(page, '**/api/lutris/games', (route) =>
-      route.fulfill({ json: { games: [{ id: 9, name: 'Portal', directory: '/games/portal' }] } }),
-    );
-    const saved: Record<string, unknown>[] = [];
-    await localRoute(page, '**/api/apps', (route) => {
-      if (route.request().method() === 'POST') saved.push(route.request().postDataJSON());
-      return route.fulfill({
-        json:
-          route.request().method() === 'POST'
-            ? { status: true }
-            : {
-                apps: saved.map((app) => ({
-                  ...app,
-                  uuid: '53544541-4d00-5000-8000-000000000190',
-                })),
-              },
-      });
-    });
-    await localRoute(page, '**/api/apps/*/cover*', (route) =>
-      route.fulfill({
-        contentType: 'image/png',
-        body: Buffer.from(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQI12P4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
-          'base64',
-        ),
-      }),
-    );
-    await page.goto('/applications');
+    await page.goto('/library');
     await page
       .getByRole('button', { name: /Setup Game Library Integration|Library manager settings/ })
       .first()
       .click();
-    const setup = page.getByRole('dialog', {
-      name: /Setup Game Library Integration|Library manager settings/,
-    });
+    const setup = page.getByRole('dialog');
     await expect(setup.getByRole('checkbox', { name: 'Steam', exact: true })).not.toBeChecked();
     await setup.getByRole('checkbox', { name: 'Steam', exact: true }).check();
     await setup.getByRole('button', { name: 'Next: Library settings' }).click();
@@ -1272,41 +1228,6 @@ for (const platform of ['windows', 'linux']) {
       steam_auto_sync: true,
       [platform === 'windows' ? 'playnite_auto_sync' : 'lutris_auto_sync']: true,
     });
-    await setup.getByRole('button', { name: 'Done', exact: true }).click();
-    await page
-      .getByRole('button', { name: /Add Application/ })
-      .first()
-      .click();
-    const editor = page.locator('.n-card.n-modal');
-    const search = editor.locator('.n-select').first();
-    await search.click();
-    await page
-      .getByText(platform === 'windows' ? 'Portal — Playnite · Steam' : 'Portal — Steam · Lutris', {
-        exact: true,
-      })
-      .click();
-    await expect(editor.getByText('Launch with', { exact: true })).toBeVisible();
-    await editor.locator('.n-select').nth(1).click();
-    await page
-      .locator('.n-base-select-option')
-      .filter({ hasText: platform === 'windows' ? /^Steam$/ : /^Lutris$/ })
-      .click();
-    await editor.getByRole('button', { name: /Save/ }).click();
-    await expect.poll(() => saved.length).toBe(1);
-    expect(saved[0]).toMatchObject(
-      platform === 'windows'
-        ? {
-            'steam-id': '400',
-            cmd: 'cmd /c start "" steam://rungameid/400',
-            'image-path': 'C:/covers/steam_400.png',
-          }
-        : { 'lutris-id': '9', cmd: 'lutris lutris:rungameid/9' },
-    );
-    expect(saved[0]).not.toHaveProperty('playnite-id');
-    await expect(page.locator('.apps-row__badge')).toHaveText(
-      platform === 'windows' ? 'Steam' : 'Lutris',
-    );
-    await expect(page.locator('.apps-row__icon')).toHaveAttribute('src', /\/cover/);
   });
 }
 
@@ -1325,7 +1246,7 @@ test('initial library setup refreshes apps and persists editable settings', asyn
       },
     }),
   );
-  await page.goto('/v2/library');
+  await page.goto('/library');
   await page.getByRole('button', { name: 'Setup Game Library Integration', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('checkbox', { name: 'Steam', exact: true }).check();
@@ -1360,7 +1281,7 @@ for (const platform of ['linux', 'windows'] as const) {
         headers: { 'Content-Disposition': 'attachment; filename="vibepollo_logs.zip"' },
       }),
     );
-    await page.goto('/v2/logs');
+    await page.goto('/logs');
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download logs bundle' }).click();
     expect((await download).suggestedFilename()).toBe('vibepollo_logs.zip');
@@ -1395,7 +1316,7 @@ test('Linux shows an automatic update notice across pages and retries failed che
           },
     );
   });
-  await page.goto('/v2/');
+  await page.goto('/');
   const notice = page.locator('.update-notice');
   await expect(
     notice.getByText('Release information is unavailable. Try again later.'),
@@ -1426,7 +1347,7 @@ test('Linux stable install respects an explicit prerelease opt-out', async ({ pa
   const response = page.waitForResponse((response) =>
     response.url().startsWith(`https://api.github.com/repos/${REPOSITORY}/releases?`),
   );
-  await page.goto('/v2/');
+  await page.goto('/');
   await (await response).finished();
   await settleUpdaterRendering(page);
   await expect(page.locator('.update-notice')).toHaveCount(0);
@@ -1463,7 +1384,7 @@ test('Windows default nightly notification validates metadata and dismissal surv
       }],
     }),
   );
-  await page.goto('/v2/');
+  await page.goto('/');
   const notice = page.locator('.update-notice');
   await expect(notice.getByText(`LightSpeed ${tag} is available`)).toBeVisible();
   await notice.getByRole('button', { name: 'Dismiss this update' }).click();
@@ -1500,7 +1421,7 @@ test('Windows prerelease install opts out persistently and still receives a stab
       ],
     }),
   );
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(
     page.locator('.update-notice').getByText('LightSpeed 2.0.0 is available'),
   ).toBeVisible();
@@ -1510,7 +1431,6 @@ test('Windows prerelease install opts out persistently and still receives a stab
   ).toBeVisible();
 });
 
-// Both production UIs use one origin so their actual shared dismissal policy is exercised.
 const updaterReleasesUrl = `https://api.github.com/repos/${REPOSITORY}/releases`;
 type UpdaterReleaseFixture = {
   tag_name: string;
@@ -1570,70 +1490,6 @@ async function mockUpdaterFeed(
   return calls;
 }
 
-async function legacyUpdaterHost(
-  page: Page,
-  config: Record<string, unknown> = {},
-  metadata: Record<string, unknown> = {},
-  platform = 'windows',
-) {
-  const patches = await host(page, platform, config, true, undefined, metadata);
-  const saves: Record<string, unknown>[] = [];
-  const health = { vigem: 0, logs: 0 };
-  let persistedSnapshot = false;
-  await localRoute(page, '**/api/config', async (route) => {
-    const method = route.request().method();
-    if (method === 'GET' && persistedSnapshot) {
-      // Native config::parse_config returns scalar values as strings after persistence.
-      const stored = Object.fromEntries(Object.entries(config).map(([key, value]) => [
-        key, typeof value === 'boolean' || typeof value === 'number' ? String(value) : value,
-      ]));
-      return route.fulfill({ json: { status: true, capture: 'kms', virtual_display_mode: 'per_client', ...stored } });
-    }
-    if (method !== 'PATCH' && method !== 'POST') return route.fallback();
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    if (method === 'PATCH') patches.push(body);
-    else {
-      saves.push(body);
-      persistedSnapshot = true;
-      // POST rewrites native configuration. A dropped opt-out must not survive by accidental merging.
-      for (const key of Object.keys(config)) delete config[key];
-    }
-    for (const [key, value] of Object.entries(body)) {
-      if (value === null || value === '') delete config[key];
-      else config[key] = value;
-    }
-    await route.fulfill({ json: { status: true, appliedNow: true, deferred: false, restartRequired: false } });
-  });
-  await localRoute(page, '**/api/auth/sessions', (route) => route.fulfill({ json: { status: true, sessions: [] } }));
-  await localRoute(page, '**/api/health/vigem', (route) => {
-    health.vigem++;
-    return route.fulfill({ json: { installed: true, required: true, version: 'fixture' } });
-  });
-  await localRoute(page, '**/api/health/vulkan-hdr-layer', (route) => route.fulfill({ json: { installed: true, enabled: false } }));
-  await localRoute(page, '**/api/health/crashdump', (route) => route.fulfill({ json: { available: false } }));
-  await localRoute(page, '**/api/display/golden_status', (route) => route.fulfill({ json: {
-    exists: true, out_of_date: false, needs_layout_upgrade: false, restore_failure_count: 0,
-  } }));
-  await localRoute(page, '**/api/playnite/status', (route) => route.fulfill({ json: {
-    installed: true, active: false, update_available: false,
-    installed_version: 'fixture', packaged_version: 'fixture',
-  } }));
-  await localRoute(page, '**/api/frame-limiter/status', (route) => route.fulfill({ json: {
-    enabled: false, configured_provider: 'rtss', active_provider: '',
-    rtss_available: false, nvidia_available: false, mangohud_available: false,
-  } }));
-  await localRoute(page, '**/api/lossless_scaling/status', (route) => route.fulfill({ json: {} }));
-  await localRoute(page, '**/api/logs', (route) => {
-    health.logs++;
-    return route.fulfill({ contentType: 'text/plain', body: '' });
-  });
-  return { patches, saves, health };
-}
-
-function legacyUpdaterCompleted(page: Page) {
-  return page.waitForResponse((response) => new URL(response.url()).pathname === '/api/logs');
-}
-
 async function stallUpdaterReleaseBody(page: Page) {
   await page.addInitScript(() => {
     const state = { started: 0, aborted: 0 };
@@ -1677,7 +1533,7 @@ test('Apollo updater paginates before selecting a complete release', async ({ pa
       ? Array.from({ length: 100 }, (_, index) => updaterRelease(`0.0.${index}`))
       : [updaterRelease('v2.0.0')] });
   });
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.locator('.update-notice')).toContainText('LightSpeed 2.0.0 is available');
   expect(pages).toEqual(['1', '2']);
 });
@@ -1687,7 +1543,7 @@ test('Apollo interval zero suppresses automatic updater requests', async ({ page
   await host(page, 'windows', { update_check_interval: 0 });
   const daily = updaterDaily('daily-2026-10-11');
   const calls = await mockUpdaterFeed(page, [daily.release], { [daily.metadata.tag]: daily.metadata });
-  await page.goto('/v2/');
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Ready to stream' })).toBeVisible();
   await settleUpdaterRendering(page);
   await page.clock.fastForward(300001);
@@ -1706,7 +1562,7 @@ test('Apollo updater interval zero still permits an explicit retry without resum
       ? { status: 403, json: { message: 'fixture unavailable' } }
       : { json: [updaterRelease('v2.0.0')] });
   });
-  await page.goto('/v2/');
+  await page.goto('/');
   const notice = page.locator('.update-notice');
   await expect(notice.getByText('Release information is unavailable. Try again later.')).toBeVisible();
   config.update_check_interval = 0;
@@ -1718,89 +1574,53 @@ test('Apollo updater interval zero still permits an explicit retry without resum
 });
 
 for (const preference of [false, 'false', 'disabled', 0, '0']) {
-  test(`legacy updater preserves explicit ${JSON.stringify(preference)} after PATCH and full save`, async ({ page }) => {
+  test(`updater keeps the prerelease opt-out ${JSON.stringify(preference)} after saving another setting`, async ({ page }) => {
     const config: Record<string, unknown> = { notify_pre_releases: preference, sunshine_name: 'Original host' };
-    const { patches, saves } = await legacyUpdaterHost(page, config, { version: '2.0.0-beta.1' });
+    const patches = await host(page, 'windows', config, true, undefined, { version: '2.0.0-beta.1' });
     const daily = updaterDaily('daily-2026-10-11');
     const calls = await mockUpdaterFeed(page, [daily.release, updaterRelease('3.0.0-beta.1')], { [daily.metadata.tag]: daily.metadata });
-    const firstCheck = legacyUpdaterCompleted(page);
-    await page.goto('/');
-    await (await firstCheck).finished();
-    const check = page.getByRole('button', { name: 'Check for updates', exact: true });
+    await page.goto('/settings?category=host#setting-sunshine_name');
     await expect.poll(() => calls.releases).toBe(1);
-    await expect(check).toBeEnabled();
-    await expect(page.locator('.dashboard-release-alert')).toHaveCount(0);
-    expect(calls.metadata).toBe(0);
-    await page.locator('.dashboard-page a[href="/settings"]').click();
-    const name = page.locator('input#sunshine_name, #sunshine_name input');
-    await expect(name).toBeVisible();
-    await name.fill('Renamed host');
-    await name.blur();
-    await expect.poll(() => patches.some((patch) => patch.sunshine_name === 'Renamed host')).toBe(true);
-    expect(patches.every((patch) => !Object.hasOwn(patch, 'notify_pre_releases'))).toBe(true);
-    await page.locator('#global_prep_cmd').getByRole('button', { name: '+ Add', exact: true }).click();
-    await page.locator('textarea#global_prep_cmd_do_0, #global_prep_cmd_do_0 textarea').fill('fixture-only-command');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect.poll(() => saves.length).toBe(1);
-    expect(saves[0]['notify_pre_releases']).toBe(preference);
-    expect(saves[0]['sunshine_name']).toBe('Renamed host');
+    await page.locator('#setting-sunshine_name').fill('Renamed host');
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect.poll(() => patches.length).toBe(1);
+    expect(patches[0]).toEqual({ sunshine_name: 'Renamed host' });
     expect(config['notify_pre_releases']).toBe(preference);
-    const reloadedCheck = legacyUpdaterCompleted(page);
-    await page.goto('/');
-    await (await reloadedCheck).finished();
+    await page.reload();
     await expect.poll(() => calls.releases).toBe(2);
-    await expect(check).toBeEnabled();
-    await expect(page.locator('.dashboard-release-alert')).toHaveCount(0);
+    await settleUpdaterRendering(page);
+    await expect(page.locator('.update-notice')).toHaveCount(0);
     expect(calls.metadata).toBe(0);
   });
 }
 
-test('legacy updater orders embedded daily versions and shares dismissal across reload and UI switch', async ({ page }) => {
-  await legacyUpdaterHost(page, {}, { version: '2.0.0-daily.d20261009+cccccccccccc' });
+test('updater orders embedded daily versions and keeps a dismissal until the next one', async ({ page }) => {
+  await host(page, 'windows', {}, true, undefined, { version: '2.0.0-daily.d20261009+cccccccccccc' });
   const older = updaterDaily('daily-2026-10-10', 'b');
   const newer = updaterDaily('daily-2026-10-11');
   const later = updaterDaily('daily-2026-10-12', 'd');
-  // The older release is deliberately first; the shared helper must use embedded lineage.
+  // The older release is deliberately first: what counts is the version inside.
   const releases = [older.release, newer.release];
-  const metadata = { [older.metadata.tag]: older.metadata, [newer.metadata.tag]: newer.metadata, [later.metadata.tag]: later.metadata };
-  await mockUpdaterFeed(page, releases, metadata);
+  const calls = await mockUpdaterFeed(page, releases, {
+    [older.metadata.tag]: older.metadata, [newer.metadata.tag]: newer.metadata, [later.metadata.tag]: later.metadata,
+  });
   await page.goto('/');
-  const notice = page.locator('.dashboard-release-alert');
-  await expect(notice).toHaveCount(1);
-  await expect(notice).toContainText(newer.metadata.version);
-  const downloadLink = notice.getByRole('link', { name: /\bDownload$/ });
-  await expect(downloadLink).toHaveCount(1);
-  await expect(downloadLink).toHaveAttribute('href', newer.release.html_url);
-  const releaseNotesButton = notice.getByRole('button', { name: /\bRelease Notes$/ });
-  await expect(releaseNotesButton).toHaveCount(1);
-  await releaseNotesButton.click();
-  await expect(notice).toContainText(newer.release.body);
+  const notice = page.locator('.update-notice');
+  await expect(notice).toContainText(`LightSpeed ${newer.metadata.tag} is available`);
+  await expect(notice.getByRole('link', { name: 'Read release notes' })).toHaveAttribute('href', newer.release.html_url);
   await notice.getByRole('button', { name: 'Dismiss this update', exact: true }).click();
   await expect(notice).toHaveCount(0);
-  const reloadedCheck = legacyUpdaterCompleted(page);
   await page.reload();
-  await (await reloadedCheck).finished();
-  await expect(page.getByRole('button', { name: 'Check for updates', exact: true })).toBeEnabled();
-  await expect(notice).toHaveCount(0);
-  const switchedCheck = page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.hostname === 'api.github.com' && url.pathname.endsWith('/releases') && url.searchParams.has('page');
-  });
-  await page.locator('.dashboard-page a[href="/v2/"]').click();
-  await (await switchedCheck).finished();
-  await expect(page.getByRole('heading', { name: 'Ready to stream' })).toBeVisible();
+  await expect.poll(() => calls.releases).toBe(2);
   await settleUpdaterRendering(page);
-  await expect(page.locator('.update-notice')).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
   releases.unshift(later.release);
   await page.reload();
-  await expect(page.locator('.update-notice')).toContainText(`LightSpeed ${later.metadata.tag} is available`);
-  await expect(page.locator('.update-notice').getByRole('link', { name: 'Read release notes' })).toHaveAttribute('href', later.release.html_url);
-  await page.locator('.sidebar__legacy[href="/"]').click();
-  await expect(notice).toContainText(later.metadata.version);
+  await expect(notice).toContainText(`LightSpeed ${later.metadata.tag} is available`);
 });
 
-test('legacy updater rejects malformed metadata and incomplete or wrong-platform assets', async ({ page }) => {
-  await legacyUpdaterHost(page, {}, { version: '1.9.0' });
+test('updater rejects malformed metadata and incomplete or wrong-platform assets', async ({ page }) => {
+  await host(page, 'windows', {}, true, undefined, { version: '1.9.0' });
   const malformed = updaterDaily('daily-2026-10-11');
   const incomplete = updaterDaily('daily-2026-10-12', 'b');
   incomplete.release.assets = incomplete.release.assets.filter((asset) => asset.name !== 'SHA256SUMS');
@@ -1811,114 +1631,101 @@ test('legacy updater rejects malformed metadata and incomplete or wrong-platform
   const calls = await mockUpdaterFeed(page, [malformed.release, incomplete.release, wrongPlatform.release, empty.release], {
     [malformed.metadata.tag]: { ...malformed.metadata, source_commit: 'b'.repeat(40) },
   });
-  const completedCheck = legacyUpdaterCompleted(page);
   await page.goto('/');
-  await (await completedCheck).finished();
   await expect.poll(() => calls.releases).toBe(1);
+  await settleUpdaterRendering(page);
   expect(calls.metadata).toBe(0);
-  await expect(page.getByRole('button', { name: 'Check for updates', exact: true })).toBeEnabled();
-  await expect(page.locator('.dashboard-release-alert')).toHaveCount(0);
+  await expect(page.locator('.update-notice')).toHaveCount(0);
 });
 
 for (const [architecture, available] of [['x86_64', true], ['aarch64', false], ['unknown', false], [undefined, false]] as const) {
-  test(`legacy updater checks Linux package architecture ${String(architecture)}`, async ({ page }) => {
-    await legacyUpdaterHost(page, {}, { version: '1.9.0', architecture }, 'linux');
+  test(`updater checks Linux package architecture ${String(architecture)}`, async ({ page }) => {
+    await host(page, 'linux', {}, true, undefined, { version: '1.9.0', architecture });
     const daily = updaterDaily('daily-2026-10-11');
     daily.release.assets[0].name = 'vibepollo-2.0.0-1-x86_64.pkg.tar.zst';
     const calls = await mockUpdaterFeed(page, [daily.release], { [daily.metadata.tag]: daily.metadata });
-    const completedCheck = legacyUpdaterCompleted(page);
     await page.goto('/');
-    await (await completedCheck).finished();
-    if (available) await expect(page.locator('.dashboard-release-alert')).toContainText(daily.metadata.version);
-    else await expect(page.locator('.dashboard-release-alert')).toHaveCount(0);
+    await expect.poll(() => calls.releases).toBe(1);
+    if (available) await expect(page.locator('.update-notice')).toContainText(daily.metadata.tag);
+    else {
+      await settleUpdaterRendering(page);
+      await expect(page.locator('.update-notice')).toHaveCount(0);
+    }
     expect(calls).toEqual({ releases: 1, metadata: 0 });
   });
 }
 
-test('legacy updater interval zero retains health and logs and permits one forced check', async ({ page }) => {
+test('updater interval zero keeps the health checks and one check by hand', async ({ page }) => {
   await page.clock.install();
-  const { health } = await legacyUpdaterHost(page, { update_check_interval: 0, controller: 'enabled' });
-  const daily = updaterDaily('daily-2026-10-11');
-  const calls = await mockUpdaterFeed(page, [daily.release], { [daily.metadata.tag]: daily.metadata });
-  const completedCheck = legacyUpdaterCompleted(page);
+  const asked = new Set<string>();
+  page.on('request', (request) => asked.add(new URL(request.url()).pathname));
+  await host(page, 'windows', { update_check_interval: 0, controller: 'enabled' });
+  const calls = { releases: 0 };
+  await page.route(updaterReleasesUrl, (route) => {
+    calls.releases++;
+    return route.fulfill({ json: [updaterRelease('v2.0.0')] });
+  });
   await page.goto('/');
-  await (await completedCheck).finished();
-  await expect.poll(() => health.vigem > 0 && health.logs > 0).toBe(true);
-  expect(calls).toEqual({ releases: 0, metadata: 0 });
+  await expect.poll(() => asked.has('/api/health/vigem') && asked.has('/api/logs')).toBe(true);
+  expect(calls.releases).toBe(0);
+  await page.goto('/maintenance');
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
-  await expect(page.locator('.dashboard-release-alert')).toContainText(daily.metadata.version);
+  await expect(page.locator('.release-notes')).toContainText('v2.0.0');
+  await page.clock.fastForward(300001);
+  expect(calls.releases).toBe(1);
+});
+
+test('updater aborts release API body on unmount without resuming its timer', async ({ page }) => {
+  await page.clock.install();
+  await stallUpdaterReleaseBody(page);
+  await host(page, 'windows');
+  let authenticated = true;
+  await localRoute(page, '**/api/auth/status', (route) => route.fulfill({ json: {
+    authenticated, login_required: !authenticated, credentials_configured: true,
+  } }));
+  await localRoute(page, '**/api/auth/logout', (route) => {
+    authenticated = false;
+    return route.fulfill({ json: { status: true } });
+  });
+  const daily = updaterDaily('daily-2026-10-11');
+  // A newer selectable stable release exposes swallowed cancellation after metadata enrichment.
+  const calls = await mockUpdaterFeed(page, [daily.release, updaterRelease('v3.0.0')], { [daily.metadata.tag]: daily.metadata });
+  await page.goto('/');
+  await expect.poll(async () => (await updaterBodyState(page))?.started).toBe(1);
+  await page.locator('.sidebar__logout').click();
+  await expect(page.locator('.app-shell')).toHaveCount(0);
+  await expect.poll(async () => (await updaterBodyState(page))?.aborted).toBe(1);
+  await page.clock.fastForward(300001);
   expect(calls).toEqual({ releases: 1, metadata: 0 });
+  await expect(page.locator('.update-notice')).toHaveCount(0);
+});
+
+test('updater interval zero release-body timeout cannot select stable or resume checks', async ({ page }) => {
+  await page.clock.install();
+  await stallUpdaterReleaseBody(page);
+  const config = { update_check_interval: 1 };
+  await host(page, 'windows', config);
+  const daily = updaterDaily('daily-2026-10-11');
+  const calls = await mockUpdaterFeed(page, [daily.release, updaterRelease('v3.0.0')], { [daily.metadata.tag]: daily.metadata });
+  await page.route(`${updaterReleasesUrl}?**`, (route) => route.fulfill({ status: 403, json: { message: 'fixture unavailable' } }));
+  await page.goto('/');
+  const check = page.getByRole('button', { name: 'Check for updates', exact: true });
+  await expect(check).toBeVisible();
+  await expect(check).toBeEnabled();
+  config.update_check_interval = 0;
+  // Restore the controlled release route removed together with the one-off failure route.
+  await page.unroute(`${updaterReleasesUrl}?**`);
+  await page.route(`${updaterReleasesUrl}?**`, (route) => {
+    calls.releases++;
+    return route.fulfill({ json: [daily.release, updaterRelease('v3.0.0')] });
+  });
+  await check.click();
+  await expect.poll(async () => (await updaterBodyState(page))?.started).toBe(1);
+  await page.clock.fastForward(15001);
+  await expect.poll(async () => (await updaterBodyState(page))?.aborted).toBe(1);
+  await expect(check).toBeEnabled();
+  await expect(page.getByText('Release information is unavailable. Try again later.', { exact: true })).toBeVisible();
+  await expect(page.locator('.update-notice a')).toHaveCount(0);
   await page.clock.fastForward(300001);
   expect(calls).toEqual({ releases: 1, metadata: 0 });
 });
-
-for (const ui of ['legacy', 'v2'] as const) {
-  test(`${ui} updater aborts release API body on unmount without resuming its timer`, async ({ page }) => {
-    await page.clock.install();
-    await stallUpdaterReleaseBody(page);
-    if (ui === 'legacy') await legacyUpdaterHost(page);
-    else await host(page, 'windows');
-    let authenticated = true;
-    await localRoute(page, '**/api/auth/status', (route) => route.fulfill({ json: {
-      authenticated, login_required: !authenticated, credentials_configured: true,
-    } }));
-    await localRoute(page, '**/api/auth/logout', (route) => {
-      authenticated = false;
-      return route.fulfill({ json: { status: true } });
-    });
-    const daily = updaterDaily('daily-2026-10-11');
-    // A newer selectable stable release exposes swallowed cancellation after metadata enrichment.
-    const calls = await mockUpdaterFeed(page, [daily.release, updaterRelease('v3.0.0')], { [daily.metadata.tag]: daily.metadata });
-    await page.goto(ui === 'legacy' ? '/' : '/v2/');
-    await expect.poll(async () => (await updaterBodyState(page))?.started).toBe(1);
-    if (ui === 'legacy') {
-      await page.locator('.dashboard-page a[href="/settings"]').click();
-      await expect(page.locator('.dashboard-page')).toHaveCount(0);
-    } else {
-      await page.locator('.sidebar__logout').click();
-      await expect(page.locator('.app-shell')).toHaveCount(0);
-    }
-    await expect.poll(async () => (await updaterBodyState(page))?.aborted).toBe(1);
-    await page.clock.fastForward(300001);
-    expect(calls).toEqual({ releases: 1, metadata: 0 });
-    await expect(page.locator('.update-notice, .dashboard-release-alert')).toHaveCount(0);
-  });
-}
-
-for (const ui of ['legacy', 'v2'] as const) {
-  test(`${ui} updater interval zero release-body timeout cannot select stable or resume checks`, async ({ page }) => {
-    await page.clock.install();
-    await stallUpdaterReleaseBody(page);
-    const config = { update_check_interval: ui === 'legacy' ? 0 : 1 };
-    if (ui === 'legacy') await legacyUpdaterHost(page, config);
-    else await host(page, 'windows', config);
-    const daily = updaterDaily('daily-2026-10-11');
-    const calls = await mockUpdaterFeed(page, [daily.release, updaterRelease('v3.0.0')], { [daily.metadata.tag]: daily.metadata });
-    if (ui === 'v2') {
-      await page.route(`${updaterReleasesUrl}?**`, (route) => route.fulfill({ status: 403, json: { message: 'fixture unavailable' } }));
-    }
-    await page.goto(ui === 'legacy' ? '/' : '/v2/');
-    const check = page.getByRole('button', { name: 'Check for updates', exact: true });
-    await expect(check).toBeVisible();
-    await expect(check).toBeEnabled();
-    config.update_check_interval = 0;
-    if (ui === 'v2') await page.unroute(`${updaterReleasesUrl}?**`);
-    // Restore the controlled release route removed together with the one-off failure route.
-    if (ui === 'v2') await page.route(`${updaterReleasesUrl}?**`, (route) => {
-      calls.releases++;
-      return route.fulfill({ json: [daily.release, updaterRelease('v3.0.0')] });
-    });
-    await check.click();
-    await expect.poll(async () => (await updaterBodyState(page))?.started).toBe(1);
-    await page.clock.fastForward(15001);
-    await expect.poll(async () => (await updaterBodyState(page))?.aborted).toBe(1);
-    await expect(check).toBeEnabled();
-    await expect(page.getByText(ui === 'legacy'
-      ? 'Update check unavailable. Try again.'
-      : 'Release information is unavailable. Try again later.', { exact: true })).toBeVisible();
-    await expect(page.locator('.update-notice a')).toHaveCount(0);
-    await expect(page.locator('.dashboard-release-alert')).toHaveCount(0);
-    await page.clock.fastForward(300001);
-    expect(calls).toEqual({ releases: 1, metadata: 0 });
-  });
-}

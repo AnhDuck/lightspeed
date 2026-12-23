@@ -25,17 +25,20 @@ const props = withDefaults(
     resolutionMode?: string;
     refreshMode?: string;
     simple?: boolean;
+    preparationOff?: boolean;
   }>(),
   {
     resolutionMode: 'auto',
     refreshMode: 'auto',
     simple: false,
+    preparationOff: false,
   },
 );
 
 const emit = defineEmits<{
   'update:modelValue': [value: ModeRemapping];
   'validity-change': [valid: boolean];
+  'enable-preparation': [];
 }>();
 
 const { t } = useI18n();
@@ -352,6 +355,20 @@ function synchronizeSimplePolicies(): void {
         {{ resolution.label }}
       </option>
     </datalist>
+
+    <InlineAlert
+      v-if="preparationOff"
+      tone="warning"
+      :title="t('ui.settings.overrides.preparation_off')"
+    >
+      <template #actions>
+        <AppButton
+          :label="t('ui.settings.overrides.preparation_enable')"
+          size="compact"
+          @click="emit('enable-preparation')"
+        />
+      </template>
+    </InlineAlert>
 
     <InlineAlert
       v-if="!sourceValid"

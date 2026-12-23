@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
 import ReleaseNotes from '@/components/settings/ReleaseNotes.vue';
@@ -18,6 +19,7 @@ import {
 } from '@/components/ui';
 import { useSystemStore, type HostMetadata } from '@/stores/system';
 import { formatBytes } from '@/utils/format';
+import { sanitizeCrashDumpStatus, type CrashDumpStatus } from '@/utils/crashDump';
 import { displayRecoveryNotice } from '@/utils/displayRecovery';
 import {
   crashBundlePartPath,
@@ -33,18 +35,6 @@ interface ServiceStartup {
   start_type?: string;
   can_change?: boolean;
   error?: string;
-}
-
-interface CrashDumpStatus {
-  available?: boolean;
-  filename?: string;
-  path?: string;
-  process?: string;
-  size_bytes?: number;
-  captured_at?: string;
-  age_seconds?: number;
-  dismissed?: boolean;
-  dismissed_at?: string;
 }
 
 interface GoldenStatus {
@@ -390,7 +380,7 @@ async function load(): Promise<void> {
       apiGet<GoldenStatus>('/api/display/golden_status'),
     ]);
     const [crashResult, goldenResult] = windowsResults;
-    if (crashResult.status === 'fulfilled') crashDump.value = crashResult.value;
+    if (crashResult.status === 'fulfilled') crashDump.value = sanitizeCrashDumpStatus(crashResult.value);
     else errors.push(message(crashResult.reason, t('ui.maintenance.errors.crashStatus')));
     if (goldenResult.status === 'fulfilled') golden.value = goldenResult.value;
     else {
@@ -719,6 +709,15 @@ async function changePassword(): Promise<void> {
   }
 }
 
+const route = useRoute();
+watch(
+  () => [loading.value, route.hash],
+  async () => {
+    if (loading.value || !route.hash) return;
+    await nextTick();
+    document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'start' });
+  },
+);
 onMounted(() => void load());
 
 onBeforeUnmount(() => {
@@ -787,7 +786,7 @@ onBeforeUnmount(() => {
           }}</RouterLink>
         </div>
       </section>
-      <ReleaseNotes class="maintenance-section" :installed-version="metadata?.version" />
+      <ReleaseNotes id="releases" class="maintenance-section" :installed-version="metadata?.version" />
       <section class="maintenance-section" aria-labelledby="installed-version-title">
         <div class="maintenance-section__heading">
           <div>
