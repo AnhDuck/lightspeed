@@ -54,6 +54,7 @@ namespace mail {
   MAIL(touch_port);
   MAIL(idr);
   MAIL(client_ready);  // LightSpeed: the client's video socket is known, so frames can be sent
+  MAIL(rest);  // LightSpeed: the client's user is in another app, see rest.h
   MAIL(invalidate_ref_frames);
   MAIL(gamepad_feedback);
   MAIL(hdr);

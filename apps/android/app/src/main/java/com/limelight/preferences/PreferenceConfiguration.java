@@ -88,6 +88,7 @@ public class PreferenceConfiguration {
     private static final String ABSOLUTE_MOUSE_MODE_PREF_STRING = "checkbox_absolute_mouse_mode";
     private static final String ENABLE_AUDIO_FX_PREF_STRING = "checkbox_enable_audiofx";
     private static final String REDUCE_REFRESH_RATE_PREF_STRING = "checkbox_reduce_refresh_rate";
+    static final String FRONT_BUFFER = "front_buffer";
     private static final String FULL_RANGE_PREF_STRING = "checkbox_full_range";
     private static final String GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING = "checkbox_gamepad_touchpad_as_mouse";
     private static final String GAMEPAD_MOTION_SENSORS_PREF_STRING = "checkbox_gamepad_motion_sensors";
@@ -382,6 +383,7 @@ public class PreferenceConfiguration {
 
     public boolean rememberZoomPan;
     public boolean experimentalInterface; // see ExperimentalInterface
+    public boolean frontBuffer; // see FrontBufferScreen
     public boolean followFocus;
     public float zoomScale;
     public float panOffsetX;
@@ -1039,6 +1041,7 @@ private static int getFramePacingValue(Context context) {
 //        config.customBitrate = prefs.getString(CUSTOM_BITRATE_PREF_STRING, null);
 
         config.experimentalInterface = prefs.getBoolean(ExperimentalInterface.KEY, false);
+        config.frontBuffer = prefs.getBoolean(FRONT_BUFFER, config.experimentalInterface);
         config.followFocus = config.experimentalInterface && prefs.getBoolean("checkbox_follow_focus", true);
         config.rememberZoomPan = prefs.getBoolean(CHECKBOX_REMEMBER_ZOOM_PAN, DEFAULT_REMEMBER_ZOOM_PAN);
         config.zoomScale = prefs.getFloat(zoomKey(NUMBER_ZOOM_SCALE, config.experimentalInterface), DEFAULT_ZOOM_SCALE);

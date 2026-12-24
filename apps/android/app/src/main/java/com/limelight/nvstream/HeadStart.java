@@ -45,34 +45,72 @@ public final class HeadStart {
     private static HeadStart current;
 
     private final String host;
+    private final String program;
     private final String request;
     private final String setup;
     private final String fingerprint;
     private final String madeFrom;
     private final SecretKey key = NvConnection.generateRiAesKey();
     private final int keyId = NvConnection.generateRiKeyId();
-    private final GoAhead goAhead = new GoAhead();
+    private final FutureTask<Boolean> ready;
+    private final GoAhead goAhead;
+    private WifiManager.WifiLock awake;
     private volatile long startedAt = System.nanoTime();
     private FutureTask<String> answer;
 
-    private HeadStart(String host, String[] remembered) {
+    private HeadStart(Context app, Intent stream, String host, String[] remembered) {
         this.host = host;
+        this.program = program(stream);
         this.request = remembered[0];
         this.setup = remembered[1];
         this.fingerprint = remembered[2];
         this.madeFrom = remembered[3];
+        this.ready = new FutureTask<>(() -> prepare(app, stream));
+        this.goAhead = new GoAhead(ready);
+    }
+
+    /** Takes Android several ms, so it happens while connecting. @return whether the PC may be asked for the same as last time */
+    private boolean prepare(Context app, Intent stream) {
+        awake = keepWifiAwake(app);
+        return madeFrom.equals(madeFrom(app, stream.getStringExtra(Game.EXTRA_APP_UUID), stream.getIntExtra(Game.EXTRA_APP_ID, 0),
+                stream.getBooleanExtra(Game.EXTRA_VDISPLAY, false)));
+    }
+
+    /** Which of the PC's programs. */
+    static String program(Intent stream) {
+        return stream.getStringExtra(Game.EXTRA_APP_UUID) + "," + stream.getIntExtra(Game.EXTRA_APP_ID, 0) + "," +
+                stream.getBooleanExtra(Game.EXTRA_VDISPLAY, false);
+    }
+
+    private void callItOff() {
+        goAhead.callOff();
+        RouterPush.end();
+    }
+
+    private void letWifiNap() {
+        try {
+            ready.get();
+        } catch (ExecutionException | InterruptedException e) {
+            LimeLog.warning("Head start: " + e);
+        }
+        if (awake != null) {
+            awake.release(); // the stream screen holds its own by now
+        }
     }
 
     /**
      * Connects to the PC without asking it for anything yet, for when a finger lands on it but may still scroll
-     * away. Follow with begin() or callOff().
+     * away, or the app has only just started. Follow with begin() or callOff(), or it gives up by itself.
      */
     public static void connect(Context context, Intent stream) {
         Context app = context.getApplicationContext();
+        if (KeptConnection.waitsFor(app, stream)) {
+            return;
+        }
         HeadStart it = open(app, stream);
         synchronized (HeadStart.class) {
             if (current != null) {
-                current.goAhead.callOff();
+                current.callItOff();
             }
             current = it;
         }
@@ -82,7 +120,7 @@ public final class HeadStart {
     public static void callOff() {
         synchronized (HeadStart.class) {
             if (current != null && !current.goAhead.isDecided()) {
-                current.goAhead.callOff();
+                current.callItOff();
                 current = null;
             }
         }
@@ -91,11 +129,15 @@ public final class HeadStart {
     /** @param stream what opens the stream screen */
     public static void begin(Context context, Intent stream) {
         Context app = context.getApplicationContext();
+        if (KeptConnection.waitsFor(app, stream)) {
+            return; // a new one would end it
+        }
         String host = stream.getStringExtra(Game.EXTRA_HOST);
         synchronized (HeadStart.class) {
-            if (current != null && !current.goAhead.isDecided() && current.host.equals(host) && !current.answer.isDone()) {
+            if (current != null && !current.goAhead.isDecided() && current.host.equals(host) && current.program.equals(program(stream)) && !current.answer.isDone()) {
                 current.startedAt = System.nanoTime();
                 current.goAhead.send();
+                RouterPush.begin(app, host, stream.getIntExtra(Game.EXTRA_HTTPS_PORT, 0));
                 return;
             }
         }
@@ -116,26 +158,21 @@ public final class HeadStart {
         if (remembered.length != 4) {
             return null;
         }
-        HeadStart it = new HeadStart(host, remembered);
+        HeadStart it = new HeadStart(app, stream, host, remembered);
         it.answer = new FutureTask<>(() -> {
-            WifiManager.WifiLock awake = keepWifiAwake(app);
             try {
                 return it.ask(app, stream);
             } finally {
-                if (awake != null) {
-                    awake.release(); // the stream screen holds its own by now
-                }
+                it.letWifiNap();
             }
         });
+        new Thread(it.ready, "Head start check").start();
         new Thread(it.answer, "Head start").start();
+        RouterPush.begin(app, host, stream.getIntExtra(Game.EXTRA_HTTPS_PORT, 0));
         return it;
     }
 
     private String ask(Context app, Intent stream) throws Exception {
-        if (!madeFrom.equals(madeFrom(app, stream.getStringExtra(Game.EXTRA_APP_UUID), stream.getIntExtra(Game.EXTRA_APP_ID, 0),
-                stream.getBooleanExtra(Game.EXTRA_VDISPLAY, false)))) {
-            return null;
-        }
         X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509")
                 .generateCertificate(new ByteArrayInputStream(stream.getByteArrayExtra(Game.EXTRA_SERVER_CERT)));
         NvHTTP http = new NvHTTP(
@@ -173,15 +210,16 @@ public final class HeadStart {
             it = current;
             current = null;
         }
+        if (it != null && !it.goAhead.isDecided()) {
+            it.callItOff(); // connected early, but this stream was opened some other way
+            return null;
+        }
         if (it == null || !it.host.equals(context.serverAddress.address) || !it.request.equals(request) || !it.setup.equals(setup(context)) ||
                 System.nanoTime() - it.startedAt > USEFUL_FOR_NS) {
             return null;
         }
         try {
             String reply = it.answer.get();
-            if (reply == null) {
-                return null;
-            }
             context.riKey = it.key;
             context.riKeyId = it.keyId;
             context.startedWith = it.fingerprint; // unless the answer says otherwise
@@ -223,7 +261,7 @@ public final class HeadStart {
     }
 
     /** What the stream screen makes the launch request from. The PC and the phone's direction are in {@link #name}. */
-    private static String madeFrom(Context context, String appUuid, int appId, boolean virtualDisplay) {
+    static String madeFrom(Context context, String appUuid, int appId, boolean virtualDisplay) {
         Map<String, Object> settings = new TreeMap<>(ProfilesManager.getInstance().getOverlayingSharedPreferences(context).getAll());
         // Saved while streaming, and nothing the PC is told
         settings.keySet().removeAll(Arrays.asList("mouse_mode_list", "performance_log",

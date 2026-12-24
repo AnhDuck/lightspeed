@@ -54,6 +54,7 @@ by itself: forceTightThresholds = false
 by itself: fps = 60.0
 by itself: framePacing = 0
 by itself: framePacingWarpFactor = 0
+by itself: frontBuffer = false
 by itself: fullRange = false
 by itself: fullScreen = true
 by itself: gamepadMotionSensors = true
@@ -118,7 +119,7 @@ by itself: videoScaleMode = FIT
 by itself: width = 1280
 by itself: zoomScale = 1.0
 CheckBoxPreference checkbox_experimental_interface, default false
-    true: experimentalInterface=true followFocus=true
+    true: experimentalInterface=true followFocus=true frontBuffer=true
     false:
 CheckBoxPreference checkbox_open_last_desktop, default true
     true:
@@ -149,6 +150,9 @@ ListPreference frame_pacing, default latency
     balanced: framePacing=1
     cap-fps: framePacing=2
     smoothness: framePacing=3
+CheckBoxPreference front_buffer, default null
+    true: frontBuffer=true
+    false:
 CheckBoxPreference pref_low_latency_frame_balance, default false
     true: preferLowerDelays=true
     false:

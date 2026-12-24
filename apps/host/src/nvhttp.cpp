@@ -98,6 +98,7 @@
 #endif
 
 #include "process.h"
+#include "router_push.h"
 #include "rtsp.h"
 #include "rtsp_pending_policy.h"
 #include "stream.h"
@@ -7667,6 +7668,16 @@ launch_session->exact_target_hold.reset();
     platf::hotkey::start_end_stream_hotkey();
     auto stop_hotkey = util::fail_guard([] { platf::hotkey::stop_end_stream_hotkey(); });
 #endif
+    // The UDP port with the number of the HTTPS port: our app knows it before it hears from us.
+    const router_push::answers_t router_answers {
+      {boost::asio::ip::make_address(https_server.config.address), port_https},
+      [](const boost::asio::ip::address &from) {
+        return net::from_address(from.to_string()) == net::LAN;
+      }
+    };
+    if (router_answers.failed) {
+      BOOST_LOG(warning) << "Connecting may take a little longer over Wi-Fi: "sv << router_answers.failed.message();
+    }
     std::thread ssl {accept_and_run, &https_server};
     std::thread tcp {accept_and_run, &http_server};
 

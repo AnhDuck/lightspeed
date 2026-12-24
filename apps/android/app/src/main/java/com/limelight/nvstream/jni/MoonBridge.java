@@ -126,7 +126,9 @@ public class MoonBridge {
 
     private static AudioRenderer audioRenderer;
     private static VideoDecoderRenderer videoRenderer;
-    private static NvConnectionListener connectionListener;
+    private static volatile NvConnectionListener connectionListener;
+    // The PC says these only when they change, so a screen that takes over a connection has to hear them again
+    private static volatile Runnable lastFocusView, lastMonitors;
 
     static {
         System.loadLibrary("moonlight-core");
@@ -311,9 +313,13 @@ public class MoonBridge {
     }
 
     public static void bridgeClFocusView(int[] message) {
-        if (connectionListener != null) {
-            connectionListener.focusViewChanged(com.limelight.nvstream.FocusView.fromMessage(message));
-        }
+        com.limelight.nvstream.FocusView view = com.limelight.nvstream.FocusView.fromMessage(message);
+        tell(lastFocusView = () -> {
+            NvConnectionListener listener = connectionListener;
+            if (listener != null) {
+                listener.focusViewChanged(view);
+            }
+        });
     }
 
     /** Layout matches monitors_packet_type in the host's follow_focus.h. */
@@ -333,9 +339,26 @@ public class MoonBridge {
             names.add(new String(message, at, length, java.nio.charset.StandardCharsets.UTF_8));
             at += length;
         }
-        if (connectionListener != null) {
-            connectionListener.monitorsChanged(names, message[0], width, height);
+        int shownWidth = width, shownHeight = height;
+        tell(lastMonitors = () -> {
+            NvConnectionListener listener = connectionListener;
+            if (listener != null) {
+                listener.monitorsChanged(names, message[0], shownWidth, shownHeight);
+            }
+        });
+    }
+
+    private static void tell(Runnable message) {
+        if (message != null) {
+            message.run();
         }
+    }
+
+    /** For a connection that goes on. The new listener hears again what the PC said last. */
+    public static void changeListener(NvConnectionListener listener) {
+        connectionListener = listener;
+        tell(lastMonitors);
+        tell(lastFocusView);
     }
 
     /** Ask the PC to show the monitor at this place in the list it sent. */
@@ -343,6 +366,9 @@ public class MoonBridge {
 
     /** Say whether the PC should keep reporting its active window and move with it between monitors. */
     public static native void sendFollowFocus(boolean wanted);
+
+    /** Ask the PC to send no pictures and no sound for a while, or to go on with a complete picture. An old PC program goes on sending. */
+    public static native void sendRest(boolean wanted);
 
     public static void bridgeClRumbleTriggers(short controllerNumber, short leftTrigger, short rightTrigger) {
         if (connectionListener != null) {
@@ -372,6 +398,7 @@ public class MoonBridge {
         MoonBridge.videoRenderer = null;
         MoonBridge.audioRenderer = null;
         MoonBridge.connectionListener = null;
+        lastFocusView = lastMonitors = null;
     }
 
     public static native int startConnection(String address, String appVersion, String gfeVersion,

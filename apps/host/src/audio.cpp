@@ -424,6 +424,7 @@ namespace audio {
     });
 
     int samples_per_frame = frame_size * stream.channelCount;
+    auto resting = mail->event<bool>(mail::rest);
 
     while (!shutdown_event->peek()) {
       std::vector<float> sample_buffer;
@@ -468,6 +469,10 @@ namespace audio {
           continue;
         case policy::sample_action_e::stop:
           return;
+      }
+
+      if (resting->peek()) {
+        continue;  // LightSpeed: nobody listens, see rest.h
       }
 
       if (config.bypass_opus) {

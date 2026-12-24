@@ -44,6 +44,8 @@ extern "C" {
 #include "globals.h"
 #include "input.h"
 #include "input_geometry_policy.h"
+#include "last_tap.h"
+#include "rest.h"
 #include "logging.h"
 #include "nvenc/nvenc_base.h"
 #include "platform/common.h"
@@ -5382,6 +5384,7 @@ namespace video {
     auto hdr_event = mail->event<hdr_info_t>(mail::hdr);
     auto invalidate_ref_frames_events = mail->event<std::pair<int64_t, int64_t>>(mail::invalidate_ref_frames);
     auto bitrate_events = mail->event<int>(mail::dynamic_bitrate);
+    auto resting = mail->event<bool>(mail::rest);
 
     // LightSpeed: preparing the stand-in takes over 100 ms, so only when no real picture is waiting
     if (config.input_only || (!has_stand_in && !images->peek())) {
@@ -5482,9 +5485,12 @@ namespace video {
 
     if (config.wait_for_client) {
       auto client_ready = mail->event<bool>(mail::client_ready);
+      const auto encoder_ready = std::chrono::steady_clock::now();
       while (!client_ready->peek() && !shutdown_event->peek() && images->running() && !reinit_event.peek()) {
         client_ready->view(10ms);
       }
+      BOOST_LOG(debug) << "First picture: the encoder waited "sv
+                       << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - encoder_ready).count() << " ms for the client"sv;
       // With an encoder made in advance, the screen can be what comes last. Starting with a black picture costs more.
       const auto patience = std::chrono::steady_clock::now() + 100ms;
       while (!images->peek() && std::chrono::steady_clock::now() < patience && !shutdown_event->peek() && images->running() && !reinit_event.peek()) {
@@ -5550,6 +5556,12 @@ namespace video {
       // If we have to reinit before we have received any captured frames, we will encode
       // the blank dummy frame just to let Moonlight know that we're alive.
       // Capture can change before the first encoded packet too.
+      //
+      // LightSpeed: first of all, nothing is encoded while the client rests. The newest capture waits in `images`
+      // meanwhile, so the first picture afterwards is the screen as it is then.
+      retry_idr |= rest::wait(resting, idr_events, [&]() {
+        return shutdown_event->peek() || !images->running() || reinit_event.peek();
+      });
       const bool reinit_pending = reinit_event.peek();
       if (shutdown_event->peek() || !images->running() || reinit_pending) {
         force_sync_teardown = reinit_pending;
@@ -5615,6 +5627,7 @@ namespace video {
           // bootstrap placeholders needlessly delays the first packet.
           image_wait_budget = decltype(max_frametime)::zero();
         }
+        bool may_wait_for_tap = image_wait_budget > decltype(max_frametime)::zero();
 
         const auto image_wait_started = std::chrono::steady_clock::now();
         if (auto *amf_session = native_session;
@@ -5665,10 +5678,17 @@ namespace video {
                                                tail_flush_budget - elapsed :
                                                decltype(image_wait_budget)::zero();
           image_wait_budget = std::min(image_wait_budget, remaining_tail_budget);
+          may_wait_for_tap = false;
         }
 
         first_picture("waiting for an image");
         auto img = images->pop(image_wait_budget);
+        // LightSpeed: nothing changed, so the last picture would be sent again. Not when a tap just came: its picture would
+        // wait for this one to be compressed here and shown there. Once only, so a still picture still gets its repeats.
+        if (const auto due = last_tap::still_due(); !img && may_wait_for_tap && due > 0ns &&
+            images->running() && !idr_events->peek() && !invalidate_ref_frames_events->peek() && !reinit_event.peek()) {
+          img = images->pop(due);
+        }
         first_picture(!img ? "no image yet" : is_placeholder_capture_image(*img) ? "got a placeholder" : "got an image");
         raise_touch_port_if_geometry_changed(touch_port_event, disp.get(), config);
         // Completion can race the pre-wait drain, including when capture and

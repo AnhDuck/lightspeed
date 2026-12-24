@@ -141,6 +141,7 @@ void initializeVideoStream(void);
 void destroyVideoStream(void);
 void notifyKeyFrameReceived(void);
 void announceVideoStream(void);
+void pushThroughRouter(bool atOnce);
 int startVideoStream(void* rendererContext, int drFlags);
 void stopVideoStream(void);
 

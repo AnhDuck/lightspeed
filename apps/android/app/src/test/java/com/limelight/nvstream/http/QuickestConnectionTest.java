@@ -144,7 +144,7 @@ public class QuickestConnectionTest {
 
     @Test
     public void connectsButAsksOnlyWhenTold() throws Exception {
-        GoAhead go = new GoAhead();
+        GoAhead go = new GoAhead(java.util.concurrent.CompletableFuture.completedFuture(true));
         java.util.concurrent.FutureTask<String> answer = new java.util.concurrent.FutureTask<>(() -> ask(connectingAfter(0, 0), go));
         new Thread(answer).start();
         for (int i = 0; i < 100 && opened.get() == 0; i++) {
@@ -160,7 +160,7 @@ public class QuickestConnectionTest {
 
     @Test
     public void calledOffNeverAsks() throws Exception {
-        GoAhead go = new GoAhead();
+        GoAhead go = new GoAhead(java.util.concurrent.CompletableFuture.completedFuture(true));
         java.util.concurrent.FutureTask<String> answer = new java.util.concurrent.FutureTask<>(() -> ask(connectingAfter(0), go));
         new Thread(answer).start();
         Thread.sleep(200);
@@ -169,6 +169,26 @@ public class QuickestConnectionTest {
         go.send(); // too late to change its mind
         Thread.sleep(200);
         assertEquals(0, requests.get());
+    }
+
+    @Test
+    public void asksOnlyWhenTheCheckAgrees() throws Exception {
+        for (boolean agrees : new boolean[] {true, false}) {
+            java.util.concurrent.FutureTask<Boolean> check = new java.util.concurrent.FutureTask<>(() -> agrees);
+            GoAhead go = new GoAhead(check);
+            go.send();
+            java.util.concurrent.FutureTask<String> answer = new java.util.concurrent.FutureTask<>(() -> ask(connectingAfter(0, 0, 0, 0), go));
+            new Thread(answer).start();
+            Thread.sleep(200);
+            assertEquals("nothing asked before the check is done", agrees ? 0 : 1, requests.get());
+            check.run();
+            if (agrees) {
+                assertEquals("hi", answer.get());
+            } else {
+                assertThrows(java.util.concurrent.ExecutionException.class, answer::get);
+            }
+            assertEquals(1, requests.get());
+        }
     }
 
     @Test

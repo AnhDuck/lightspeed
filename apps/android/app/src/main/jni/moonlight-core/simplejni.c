@@ -27,6 +27,11 @@ Java_com_limelight_nvstream_jni_MoonBridge_sendFollowFocus(JNIEnv *env, jclass c
 }
 
 JNIEXPORT void JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_sendRest(JNIEnv *env, jclass clazz, jboolean wanted) {
+    LiSendRest(wanted);
+}
+
+JNIEXPORT void JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_sendShowMonitor(JNIEnv *env, jclass clazz, jint position) {
     LiSendShowMonitor((uint8_t)position);
 }

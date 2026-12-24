@@ -30,6 +30,7 @@ import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.binding.video.PerfOverlayListener;
 import com.limelight.nvstream.FocusView;
 import com.limelight.nvstream.HeadStart;
+import com.limelight.nvstream.KeptConnection;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.PictureSize;
@@ -252,6 +253,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private TextView performanceOverlayBig;
 
     private MediaCodecDecoderRenderer decoderRenderer;
+    private AndroidAudioRenderer audioRenderer;
+    // What the stream was asked for with, for the next screen to compare: see KeptConnection
+    private String pictureWanted;
+    private volatile String madeFrom;
+    private boolean leftWithKeysDown;
     private boolean reportedCrash;
 
     private WifiManager.WifiLock highPerfWifiLock;
@@ -714,26 +720,34 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
-        decoderRenderer = new MediaCodecDecoderRenderer(
-                this,
-                prefConfig,
-                new CrashListener() {
-                    @Override
-                    public void notifyCrash(Exception e) {
-                        // The MediaCodec instance is going down due to a crash
-                        // let's tell the user something when they open the app again
+        CrashListener crashListener = new CrashListener() {
+            @Override
+            public void notifyCrash(Exception e) {
+                // The MediaCodec instance is going down due to a crash
+                // let's tell the user something when they open the app again
 
-                        // We must use commit because the app will crash when we return from this function
-                        tombstonePrefs.edit().putInt("CrashCount", tombstonePrefs.getInt("CrashCount", 0) + 1).commit();
-                        reportedCrash = true;
-                    }
-                },
-                tombstonePrefs.getInt("CrashCount", 0),
-                connMgr.isActiveNetworkMetered(),
-                willStreamHdr,
-                shouldInvertDecoderResolution,
-                glPrefs.glRenderer,
-                this);
+                // We must use commit because the app will crash when we return from this function
+                tombstonePrefs.edit().putInt("CrashCount", tombstonePrefs.getInt("CrashCount", 0) + 1).commit();
+                reportedCrash = true;
+            }
+        };
+        pictureWanted = displayWidth + "x" + displayHeight + "," + prefConfig.fps + "," + willStreamHdr;
+        KeptConnection kept = KeptConnection.take(this, getIntent(), pictureWanted);
+        if (kept != null) {
+            decoderRenderer = kept.decoder;
+            decoderRenderer.handOver(this, prefConfig, crashListener, this);
+        } else {
+            decoderRenderer = new MediaCodecDecoderRenderer(
+                    this,
+                    prefConfig,
+                    crashListener,
+                    tombstonePrefs.getInt("CrashCount", 0),
+                    connMgr.isActiveNetworkMetered(),
+                    willStreamHdr,
+                    shouldInvertDecoderResolution,
+                    glPrefs.glRenderer,
+                    this);
+        }
 
 // --- Force tight thresholds (prefConfig.forceTightThresholds) ---
         try {
@@ -868,9 +882,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 .build();
 
         com.limelight.utils.LaunchTimer.mark("settings ready");
-        decoderRenderer.startEarly(config.getWidth(), config.getHeight(), config.getRefreshRate());
+        if (kept == null) {
+            decoderRenderer.startEarly(config.getWidth(), config.getHeight(), config.getRefreshRate());
+        }
         // Initialize the connection
-        conn = new NvConnection(getApplicationContext(),
+        conn = kept != null ? kept.conn : new NvConnection(getApplicationContext(),
                 new ComputerDetails.AddressTuple(host, port),
                 httpsPort, uniqueId, config,
                 PlatformBinding.getCryptoProvider(this), serverCert);
@@ -901,8 +917,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Everything below may not exist yet when the PC's first messages arrive on other threads.
         attemptedConnection = true;
         connecting = true;
-        conn.start(new AndroidAudioRenderer(Game.this, prefConfig.playHostAudio),
-                decoderRenderer, Game.this);
+        if (kept != null) {
+            audioRenderer = kept.sound;
+            kept.handTo(this);
+        } else {
+            audioRenderer = new AndroidAudioRenderer(getApplicationContext(), prefConfig.playHostAudio);
+            conn.start(audioRenderer, decoderRenderer, Game.this);
+        }
 
         controllerHandler = new ControllerHandler(this, conn, this, prefConfig);
         keyboardTranslator = new KeyboardTranslator(prefConfig);
@@ -955,6 +976,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 com.limelight.utils.LaunchTimer.mark("surface ready");
                 surfaceHandedOver = true;
                 decoderRenderer.setRenderTarget(streamContainer.getSurface());
+                if (kept != null && (connecting || connected) && !decoderRenderer.isOnScreen()) {
+                    // Rare: a new connection makes a new decoder
+                    displayedFailureDialog = true;
+                    stopConnection();
+                    reconnect(0);
+                }
             }
         });
 
@@ -1510,6 +1537,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
 
+        leftWithKeysDown = !hasFocus && modifierFlags != 0;
         // We can't guarantee the state of modifiers keys which may have
         // lifted while focus was not on us. Clear the modifier state.
         this.modifierFlags = 0;
@@ -1898,7 +1926,39 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 || !LastDesktop.opensByItself(this, getIntent())) {
             return false;
         }
+        return isLocked();
+    }
+
+    @TargetApi(Build.VERSION_CODES.N)
+    private boolean isLocked() {
         return !getSystemService(PowerManager.class).isInteractive() || getSystemService(KeyguardManager.class).isKeyguardLocked();
+    }
+
+    /**
+     * The user went to another app, maybe only for a moment: leaves the connection and the decoder running for the next
+     * stream screen. Where a tap on the app's icon wouldn't open this stream again, it ends as always. The same with a
+     * controller or a held key or button, which only the end of a connection lets go of on the PC, and on mobile data, which costs.
+     */
+    private boolean keepForReturn() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !connected || !pictureSeen || madeFrom == null || isFinishing() || quitOnStop
+                || onExternelDisplay || isInPictureInPictureMode() || prefConfig.renderMode != 0 || leftWithKeysDown || lastButtonState != 0 || getModifierState() != 0
+                || keyBoardController != null || keyBoardLayoutController != null // a key held down on them would stay down on the PC
+                || !LastDesktop.opensByItself(this, getIntent()) || isLocked() || ControllerHandler.getAttachedControllerMask(this) != 0
+                || getSystemService(ConnectivityManager.class).isActiveNetworkMetered() || !decoderRenderer.leaveScreen()) {
+            return false;
+        }
+        conn.sendTouchEvent(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0, 0, 0, 0, 0, MoonBridge.LI_ROT_UNKNOWN);
+        for (TouchContext touch : touchContextMap) {
+            if (touch != null) {
+                touch.cancelTouch(); // or a flick goes on
+            }
+        }
+        if (!KeptConnection.keep(getApplicationContext(), conn, decoderRenderer, audioRenderer, getIntent(), pictureWanted, madeFrom,
+                prefConfig.experimentalInterface)) {
+            return false;
+        }
+        letGoOfConnection();
+        return true;
     }
 
     @Override
@@ -3837,20 +3897,27 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void stageComplete(String stage) {
     }
 
-    private void stopConnection() {
+    /** This screen is done with the connection, which goes on. @return whether there was one */
+    private boolean letGoOfConnection() {
         stopWatchingWifi();
         if (blankScreen != null) {
             blankScreen.stop();
         }
-        if (connecting || connected) {
-            connecting = connected = false;
-            updatePipAutoEnter();
+        if (!connecting && !connected) {
+            return false;
+        }
+        connecting = connected = false;
+        updatePipAutoEnter();
 
-            controllerHandler.stop();
+        controllerHandler.stop();
 
-            // Update GameManager state to indicate we're no longer in game
-            UiHelper.notifyStreamEnded(this);
+        // Update GameManager state to indicate we're no longer in game
+        UiHelper.notifyStreamEnded(this);
+        return true;
+    }
 
+    private void stopConnection() {
+        if (letGoOfConnection()) {
             // Stop may take a few hundred ms to do some network I/O to tell
             // the server we're going away and clean up. Let it run in a separate
             // thread to keep things smooth for the UI. Inside moonlight-common,
@@ -4023,7 +4090,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
         TextView message = findViewById(R.id.blankScreenMessage);
-        blankScreen = new BlankScreen(streamContainer::getSurface, new BlankScreen.Listener() {
+        blankScreen = new BlankScreen(streamContainer::getSurface, decoderRenderer::copyPicture, new BlankScreen.Listener() {
             @Override
             public void blank(boolean arrived) {
                 message.setText(getResources().getString(arrived ? R.string.black_picture : R.string.no_picture_yet, pcName != null ? pcName : host));
@@ -4184,6 +4251,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void connectionStarted() {
         com.limelight.utils.LaunchTimer.mark("connected");
         com.limelight.utils.LastDesktop.remember(this, getIntent());
+        madeFrom = KeptConnection.madeFrom(getApplicationContext(), getIntent());
         MoonBridge.sendFollowFocus(prefConfig.followFocus);
         runOnUiThread(new Runnable() {
             @Override
@@ -4384,7 +4452,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             throw new IllegalStateException("Surface destroyed before creation!");
         }
 
-        if (attemptedConnection) {
+        if (attemptedConnection && !keepForReturn()) {
             // Let the decoder know immediately that the surface is gone
             decoderRenderer.prepareForStop();
 

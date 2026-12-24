@@ -93,6 +93,8 @@
     <string name="unable_to_pin_shortcut">Your current launcher does not allow for creating pinned shortcuts.</string>
     <string name="video_decoder_init_failed">Video decoder failed to initialize. Your device may not support the selected resolution or frame rate.</string>
     <string name="no_video_received_error">The PC connected but never sent a picture. Its screen may be off or unplugged, or something on the way is blocking the video.</string>
+    <string name="stay_connected_channel">Connection while in another app</string>
+    <string name="stay_connected">Still connected for up to 3 minutes, so you can go straight back</string>
     <string name="no_picture_yet">Connected to %1$s. Waiting for its picture…</string>
     <string name="black_picture">Connected to %1$s, but its screen is black.\n\nIt may still be waking up. If this stays, its monitor may be off or unplugged.</string>
     <string name="no_frame_received_error">Your network connection isn\'t performing well. Reduce your video bitrate setting or try a faster connection.</string>
@@ -315,6 +317,8 @@
     <string name="summary_video_format">Newer codecs can lower video bandwidth requirements if your device supports them. Codec selections may be ignored if not supported by the host software or GPU.</string>
     <string name="title_enable_hdr">Enable HDR (Experimental)</string>
     <string name="summary_enable_hdr">Stream HDR when the game and PC GPU support it. HDR requires a GPU with HEVC Main 10 encoding support.</string>
+    <string name="title_front_buffer">Show pictures at once</string>
+    <string name="summary_front_buffer">Quickest answer to a tap. Fast movement may show a thin tear line.</string>
     <string name="title_full_range">Force full range video (Experimental)</string>
     <string name="summary_full_range">This will cause loss of detail in light and dark areas if your device doesn\'t properly display full range video content.</string>
     <string name="title_prevent_packet_loss">Prevent Packet Loss</string>

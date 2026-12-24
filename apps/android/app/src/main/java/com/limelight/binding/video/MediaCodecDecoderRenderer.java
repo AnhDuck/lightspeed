@@ -46,9 +46,12 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Range;
 import android.view.Choreographer;
+import android.view.PixelCopy;
+import android.graphics.Bitmap;
 import android.graphics.ImageFormat;
 import android.media.ImageReader;
 import android.view.Surface;
+import android.view.WindowManager;
 
 public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements Choreographer.FrameCallback {
     // Latency profile: favor minimal end-to-end delay over absolute smoothness.
@@ -91,6 +94,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     // Update stats using real decode time: enqueue->dequeue, instead of uptime - PTS
     private void updateDecodeLatencyStats(long presentationTimeUs) {
+        lastPictureAt = SystemClock.uptimeMillis();
         Long enqNs = enqueueNsByPtsUs.get(presentationTimeUs);
         if (enqNs != null) {
             enqueueNsByPtsUs.delete(presentationTimeUs);
@@ -389,20 +393,236 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     // An early decoder doesn't wait for the screen: it starts on a surface nobody sees and is moved to
     // the real one before the first picture arrives.
-    private static final String STAND_IN_FAILED_KEY = "stand_in_failed";
+    private static final String STAND_IN_FAILURES_KEY = "stand_in_failures";
+    private static final int STAND_IN_FAILURES_MAX = 3;    // in a row. One can happen to any phone, and then every opening took 30 ms longer for good
     private final Object standInLock = new Object();
     private ImageReader standIn;   // set while the decoder is on it, or being set up on it. Not a SurfaceTexture: those crash Android 17 when collected
     private boolean readyToMove;   // the decoder is running on the stand-in
     private boolean moveFailed;
 
+    // While the user is in another app the decoder goes on without a screen, so that the first picture after coming back
+    // needs nothing but the one before it.
+    private volatile boolean offScreen;
+    private volatile long lastPictureAt;
+    private int newest = -1;    // the last picture that came out off the screen, not given back yet. Guarded by standInLock
+    private long newestAt;      // the same clock as lastPictureAt, but always of that very picture. Guarded by standInLock
+
+    private volatile FrontBufferScreen front;   // while set, the decoder draws there and this puts it on the screen
+    private boolean frontRefused;               // for the rest of this connection
+
+    /** Whether the setting for it makes sense on this phone. */
+    public static boolean canShowAtOnce() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && FrontBufferScreen.supported();
+    }
+
+    /** The decoder can then start before the screen exists. Call with the lock. */
+    private void openFront(int format, int width, int height) {
+        if (front != null || frontRefused) {
+            return;
+        }
+        String why = !prefs.frontBuffer ? "switched off"
+                : Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ? "Android is too old"
+                : prefs.framePacing != PreferenceConfiguration.FRAME_PACING_MIN_LATENCY ? "smoother movement is wanted"
+                : prefs.renderMode != 0 ? "3D"
+                : (format & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0 ? "HDR"
+                : null;
+        if (why != null) {
+            LimeLog.info("LSPERF screen path: ordinary (" + why + ")");
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            front = FrontBufferScreen.create(context, invertResolution ? height : width, invertResolution ? width : height);
+        }
+        frontRefused = front == null;
+        if (front != null && renderTarget != null) {
+            showOnFront();
+        }
+    }
+
+    /** For {@link com.limelight.utils.BlankScreen}. Android itself can't copy a front buffer. */
+    @TargetApi(Build.VERSION_CODES.N)
+    public void copyPicture(Surface from, Bitmap into, PixelCopy.OnPixelCopyFinishedListener done, Handler handler) {
+        FrontBufferScreen front = this.front;
+        if (front != null) {
+            front.copy(into, result -> handler.post(() -> done.onPixelCopyFinished(result)));
+        } else {
+            PixelCopy.request(from, into, done, handler);
+        }
+    }
+
+    private void showOnFront() {
+        front.show(renderTarget, ((WindowManager) context.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay());
+        applySurfaceFrameRate(renderTarget, targetFps);
+    }
+
+    /** On the thread that shows pictures, so never while the decoder is being restarted. */
+    private void leaveFrontIfGone() {
+        FrontBufferScreen left = front;
+        if (left == null || !left.gone() || stopping) {
+            return;
+        }
+        synchronized (standInLock) {
+            if (renderTarget == null) {
+                return;     // nowhere to go yet
+            }
+            front = null;
+            frontRefused = true;
+            try {
+                videoDecoder.setOutputSurface(renderTarget);
+                applySurfaceFrameRate(renderTarget, targetFps);
+            } catch (RuntimeException e) {
+                LimeLog.warning("Couldn't move the running decoder to the screen: " + e);
+                codecRecoveryType.set(CR_RECOVERY_TYPE_RESET);      // it starts again, on the screen
+            }
+        }
+        if (left.leftBlack()) {
+            FrontBufferScreen.askForWholePicture();     // or a still screen would stay black
+        }
+        left.close();
+    }
+
+    /** Once nothing uses the decoder any more. */
+    private void releaseDecoder() {
+        videoDecoder.release();
+        closeFront();
+    }
+
+    private void closeFront() {
+        synchronized (standInLock) {
+            if (front != null) {
+                front.close();
+                front = null;
+            }
+        }
+    }
+
     public void setRenderTarget(Surface renderTarget) {
         synchronized (standInLock) {
             this.renderTarget = renderTarget;
-            if (readyToMove) {
+            if (front != null) {
+                showOnFront();
+            } else if (readyToMove) {
                 moveToRenderTarget();
+            }
+            if (offScreen) {
+                offScreen = false;
+                if (!moveFailed) {
+                    timeFirstPicture();
+                    LaunchTimer.mark("running decoder on screen");
+                    showNewest();
+                }
             }
         }
         renderTargetReady.countDown();
+    }
+
+    /**
+     * Call before the screen's surface goes away. Pictures are still decoded, but nobody sees them until the next
+     * {@link #setRenderTarget}. @return false if the decoder can't, and has to be stopped
+     */
+    @TargetApi(Build.VERSION_CODES.M)
+    public boolean leaveScreen() {
+        synchronized (standInLock) {
+            if (stopping || rendererThread == null || standIn != null || codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
+                return false;
+            }
+            if (front != null) {    // the decoder draws there anyway
+                renderTarget = null;
+                lastPictureAt = SystemClock.uptimeMillis();
+                return front.hide();
+            }
+            if (standInFailures() >= STAND_IN_FAILURES_MAX) {
+                return false;
+            }
+            standIn = ImageReader.newInstance(initialWidth, initialHeight, ImageFormat.PRIVATE, 2);
+            lastPictureAt = SystemClock.uptimeMillis();
+            offScreen = true;
+            try {
+                videoDecoder.setOutputSurface(standIn.getSurface());
+            } catch (RuntimeException e) {
+                LimeLog.warning("The decoder can't go on without the screen: " + e);
+                offScreen = false;
+                standIn.close();
+                standIn = null;
+                return false;
+            }
+            moveFailed = false;
+            readyToMove = true;
+            newest = -1;
+            return true;
+        }
+    }
+
+    /** The picture that is already there, instead of waiting for the PC's next one. Call with standInLock. */
+    private void showNewest() {
+        if (newest < 0) {
+            return;
+        }
+        long age = SystemClock.uptimeMillis() - newestAt;
+        try {
+            videoDecoder.releaseOutputBuffer(newest, age <= FrontBufferScreen.LIVE_MS);
+            LaunchTimer.mark((age <= FrontBufferScreen.LIVE_MS ? "showed" : "threw away") + " the picture from " + age + " ms ago");
+        } catch (IllegalStateException e) {
+            LimeLog.warning("The newest picture is lost: " + e);    // the next one comes soon
+        }
+        newest = -1;
+    }
+
+    /** Whether the last {@link #setRenderTarget} got the running decoder there. */
+    public boolean isOnScreen() {
+        synchronized (standInLock) {
+            return !moveFailed && !offScreen;
+        }
+    }
+
+    /** When the last picture came out, on the {@link SystemClock#uptimeMillis()} clock. */
+    public long getLastPictureAt() {
+        return lastPictureAt;
+    }
+
+    /** Whether the decoder must be started again first, as when Android gave it to the app in front. */
+    public boolean isBroken() {
+        return codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE;
+    }
+
+    /** Another stream screen shows what this decodes from now on. */
+    public void handOver(Activity activity, PreferenceConfiguration prefs, CrashListener crashListener, PerfOverlayListener perfListener) {
+        this.context = activity;
+        this.activity = activity;
+        this.prefs = prefs;
+        this.crashListener = crashListener;
+        this.perfListener = perfListener;
+    }
+
+    /** One turn of the thread that shows pictures, without a screen. */
+    private void decodeUnseen(BufferInfo info) {
+        try {
+            for (Integer old; (old = outputBufferQueue.poll()) != null; ) {
+                videoDecoder.releaseOutputBuffer(old, false);
+            }
+            int picture = videoDecoder.dequeueOutputBuffer(info, 20000);
+            if (picture == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                outputFormat = videoDecoder.getOutputFormat();
+            }
+            else if (picture >= 0) {
+                numFramesOut++;
+                updateDecodeLatencyStats(info.presentationTimeUs);
+                synchronized (standInLock) {
+                    if (!offScreen) { // the user has just come back
+                        videoDecoder.releaseOutputBuffer(picture, true);
+                    } else {
+                        int before = newest;
+                        newest = picture;
+                        newestAt = SystemClock.uptimeMillis();
+                        if (before >= 0) {
+                            videoDecoder.releaseOutputBuffer(before, false);
+                        }
+                    }
+                }
+            }
+        } catch (IllegalStateException e) {
+            handleDecoderException(e);
+        } finally {
+            doCodecRecoveryIfRequired(CR_FLAG_RENDER_THREAD);
+        }
     }
 
     private void moveToRenderTarget() {
@@ -410,18 +630,33 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         try {
             videoDecoder.setOutputSurface(renderTarget);
             applySurfaceFrameRate(renderTarget, targetFps);
+            noteStandInFailures(0);
         } catch (RuntimeException e) {
-            LimeLog.warning("This phone can't move a running decoder to another surface: " + e);
-            context.getSharedPreferences(EARLY_PREFS, Context.MODE_PRIVATE).edit().putBoolean(STAND_IN_FAILED_KEY, true).apply();
+            LimeLog.warning("Couldn't move the running decoder to the screen: " + e);
+            if (renderTarget.isValid()) {   // or the user has just left
+                noteStandInFailures(standInFailures() + 1);
+            }
             moveFailed = true;
         }
         standIn.close();
         standIn = null;
     }
 
+    private int standInFailures() {
+        return context.getSharedPreferences(EARLY_PREFS, Context.MODE_PRIVATE).getInt(STAND_IN_FAILURES_KEY, 0);
+    }
+
+    private void noteStandInFailures(int count) {
+        if (count != standInFailures()) {
+            context.getSharedPreferences(EARLY_PREFS, Context.MODE_PRIVATE).edit().putInt(STAND_IN_FAILURES_KEY, count).apply();
+        }
+    }
+
     private int setUpOnStandIn(int format, int width, int height, int redrawRate) {
+        targetFps = redrawRate > 0 ? redrawRate : 60;     // the window may come before the decoder
         synchronized (standInLock) {
-            if (renderTarget == null) {
+            openFront(format, width, height);
+            if (front == null && renderTarget == null) {
                 standIn = ImageReader.newInstance(width, height, ImageFormat.PRIVATE, 2);
             }
         }
@@ -620,6 +855,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     public void notifyVideoBackground() {
         foreground = false;
+        FrontBufferScreen left = front;
+        if (left != null) {
+            left.leave("small window");
+        }
     }
 
     public int getActiveVideoFormat() {
@@ -707,7 +946,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         Surface target;
         synchronized (standInLock) {
-            target = standIn != null ? standIn.getSurface() : renderTarget;
+            target = front != null ? front.getSurface() : standIn != null ? standIn.getSurface() : renderTarget;
         }
         videoDecoder.configure(format, target, null, 0);
 
@@ -760,8 +999,22 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private boolean tryConfigureDecoder(MediaCodecInfo selectedDecoderInfo, MediaFormat format, boolean throwOnCodecError) {
         boolean configured = false;
         try {
-            videoDecoder = MediaCodec.createByCodecName(selectedDecoderInfo.getName());
-            configureAndStartDecoder(format);
+            videoDecoder = EarlyCodec.take(selectedDecoderInfo.getName());
+            boolean running = false;
+            if (videoDecoder != null) {
+                try {
+                    configureAndStartDecoder(format);
+                    running = true;
+                } catch (RuntimeException e) {      // Android may have taken it back. That says nothing about this format
+                    LimeLog.warning("Early codec: " + e);
+                    videoDecoder.release();
+                    videoDecoder = null;
+                }
+            }
+            if (!running) {
+                videoDecoder = MediaCodec.createByCodecName(selectedDecoderInfo.getName());
+                configureAndStartDecoder(format);
+            }
             LimeLog.info("Using codec " + selectedDecoderInfo.getName() + " for hardware decoding " + format.getString(MediaFormat.KEY_MIME));
             configured = true;
         } catch (IllegalArgumentException e) {
@@ -883,12 +1136,24 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
         }
 
+        timeFirstPicture();
+        return 0;
+    }
+
+    private void timeFirstPicture() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             videoDecoder.setOnFrameRenderedListener(new MediaCodec.OnFrameRenderedListener() {
                 private boolean firstFrameSeen;
 
                 @Override
                 public void onFrameRendered(MediaCodec mediaCodec, long presentationTimeUs, long renderTimeNanos) {
+                    FrontBufferScreen between = front;
+                    if (between != null) {      // only says that it got there. It notes the first one on the screen itself
+                        if (!between.leftBlack()) {
+                            mediaCodec.setOnFrameRenderedListener(null, null);
+                        }
+                        return;
+                    }
                     if (!firstFrameSeen) {
                         firstFrameSeen = true;
                         LaunchTimer.firstFrameShown(renderTarget, renderTimeNanos / 1000000L);
@@ -906,8 +1171,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 }
             }, null);
         }
-
-        return 0;
     }
 
     // Starting a decoder takes about 100 ms, which is as long as the PC takes to answer. So it's
@@ -930,8 +1193,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             return;
         }
         earlySetup = last;
-        boolean canMove = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                !context.getSharedPreferences(EARLY_PREFS, Context.MODE_PRIVATE).getBoolean(STAND_IN_FAILED_KEY, false);
+        boolean canMove = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && standInFailures() < STAND_IN_FAILURES_MAX;
         early = new FutureTask<>(() -> canMove ? setUpOnStandIn(format, width, height, redrawRate)
                 : setUpNow(format, width, height, redrawRate));
         new Thread(early, "Early decoder").start();
@@ -954,11 +1216,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             result = finish(started);
             // Pictures decoded before the screen is there would be lost
             if (result == 0 && !waitForRenderTarget()) {
-                videoDecoder.release();
+                releaseDecoder();
                 return -1;
             }
             if (result == 0 && (moveFailed || !wanted.equals(earlySetup))) {
-                videoDecoder.release();
+                releaseDecoder();
                 videoDecoder = null;
                 result = -1;
             }
@@ -966,8 +1228,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (result != 0) {
             result = setUpNow(format, width, height, redrawRate);
         }
+        if (result != 0 && front != null) {
+            LimeLog.info("LSPERF screen path: ordinary (no decoder for the front buffer)");
+            closeFront();
+            frontRefused = true;
+            result = setUpNow(format, width, height, redrawRate);
+        }
         if (result == 0) {
             context.getSharedPreferences(EARLY_PREFS, Context.MODE_PRIVATE).edit().putString(EARLY_KEY, wanted).apply();
+            EarlyCodec.remember(context, videoDecoder.getName());
         }
         return result;
     }
@@ -993,7 +1262,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (unused != null) {
             new Thread(() -> {
                 if (finish(unused) == 0) {
-                    videoDecoder.release();
+                    releaseDecoder();
+                } else {
+                    closeFront();
                 }
             }, "Release decoder").start();
         }
@@ -1006,7 +1277,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.videoFormat = format;
         this.refreshRate = redrawRate;
 
-        if (standIn == null && !waitForRenderTarget()) {
+        synchronized (standInLock) {
+            openFront(format, width, height);
+        }
+        if (front == null && standIn == null && !waitForRenderTarget()) {
             return -1;
         }
         int result = initializeDecoder(false);
@@ -1038,6 +1312,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 nextInputBuffer = null;
                 nextInputBufferIndex = -1;
                 outputBufferQueue.clear();
+                synchronized (standInLock) {
+                    newest = -1;
+                }
 
                 // If we just need a flush, do so now with all threads quiesced.
                 if (codecRecoveryType.get() == CR_RECOVERY_TYPE_FLUSH) {
@@ -1285,6 +1562,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             frameTimeNanos -= activity.getWindowManager().getDefaultDisplay().getAppVsyncOffsetNanos();
         }
 
+        if (offScreen) {
+            doCodecRecoveryIfRequired(CR_FLAG_CHOREOGRAPHER);
+            Choreographer.getInstance().postFrameCallback(this);
+            return;
+        }
+
         // Don't render unless a new frame is due. This prevents microstutter when streaming
         // at a frame rate that doesn't match the display (such as 60 FPS on 120 Hz).
         long actualFrameTimeDeltaNs = frameTimeNanos - lastRenderedFrameTimeNanos;
@@ -1368,7 +1651,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private void showEachPictureAtOnce(BufferInfo info) {
         OwnRefresh refresh = new OwnRefresh();
         while (!stopping) {
+            if (offScreen) {
+                decodeUnseen(info);
+                continue;
+            }
             try {
+                leaveFrontIfGone();
+                FrontBufferScreen front = this.front;
                 int picture = videoDecoder.dequeueOutputBuffer(info, 20000);
                 if (picture == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     outputFormat = videoDecoder.getOutputFormat();
@@ -1377,13 +1666,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 else if (picture >= 0) {
                     numFramesOut++;
                     long at = refresh.next(System.nanoTime());
-                    if (at == 0) {
+                    if (front != null) {
+                        front.decoded(info.presentationTimeUs);
+                        videoDecoder.releaseOutputBuffer(picture, true);
+                    } else if (at == 0) {
                         videoDecoder.releaseOutputBuffer(picture, true);
                     } else {
                         videoDecoder.releaseOutputBuffer(picture, at);
                     }
                     updateDecodeLatencyStats(info.presentationTimeUs);
-                    activeWindowVideoStats.totalFramesRendered++;
+                    activeWindowVideoStats.totalFramesRendered += front != null ? front.drawnSince() : 1;
                 }
             } catch (IllegalStateException e) {
                 handleDecoderException(e);
@@ -1454,6 +1746,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     return;
                 }
                 while (!stopping) {
+                    if (offScreen) {
+                        decodeUnseen(info);
+                        continue;
+                    }
                     /* LATEST_ONLY_LOW_LATENCY */
                     if (!preferLowerDelays) {
                         try {
@@ -1810,6 +2106,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     public void prepareForStop() {
         // Let the decoding code know to ignore codec exceptions now
         stopping = true;
+        FrontBufferScreen left = front;
+        if (left != null) {
+            left.stopShowing();
+        }
         renderTargetReady.countDown();
         releaseUnusedEarly();
 
@@ -1873,7 +2173,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     @Override
     public void cleanup() {
-        videoDecoder.release();
+        releaseDecoder();
+        synchronized (standInLock) {
+            if (standIn != null) { // nobody came back
+                standIn.close();
+                standIn = null;
+            }
+        }
     }
 
     @Override
@@ -1981,6 +2287,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         if (lastFrameNumber == 0) {
+            com.limelight.nvstream.RouterPush.end();
             activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
         } else if (frameNumber != lastFrameNumber && frameNumber != lastFrameNumber + 1) {
             // We can receive the same "frame" multiple times if it's an IDR frame.

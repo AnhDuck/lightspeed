@@ -2,9 +2,47 @@
 
 Researched 2026-12-21.
 
+## The race that counts: 2026-12-23, 20:50 to 21:46
+
+Eight other apps at their quickest settings (table "Each rival at its quickest"), 8 visits per app in turns, every second round backwards. LightSpeed is `aa16c1c436eb`
+with its experimental interface on, the Pixel 7 held upright, the 2017 laptop awake and in use a minute before, one home Wi-Fi. Middle (lowest to highest), ms.
+Openings and returns are n = 8 per app, taps n = 80, letters n = 48, drags n = 32, smoothness as given.
+
+| App | Opening, from the phone being told to open the app | Back after 4 s away | Tap to changed picture | Letter | Drag | New pictures a second of 60 |
+|---|---|---|---|---|---|---|
+| **LightSpeed** | **251** (220 to 598) | **112** (88 to 116) | **59** (40 to 79) | **58** (42 to 74) | **80** (66 to 99) | **60.0** (59.1 to 60.3, n = 7) |
+| Nightjar + Rubylight | 1707 (1574 to 1855) | 2215 (2156 to 2437) | 74 (57 to 97, n = 74) | 77 (54 to 183) | 87 (68 to 119) | not measured |
+| Moonlight + Sunshine | 1588 (1568 to 1862) | 1245 (1170 to 1529) | 97 (75 to 267) | 82 (62 to 102) | 116 (82 to 132) | 52.3 (51.1 to 54.6, n = 6) |
+| AVNC + TightVNC | 885 (852 to 918) | 248 (224 to 287) | 356 (325 to 387) | 115 (86 to 138) | not measured | 19.2 (16.4 to 26.8, n = 7) |
+| RustDesk | 1156 (994 to 1289) | 230 (221 to 253) | not measured | 167 (135 to 328) | not measured | 22.0 (12.8 to 27.8, n = 8) |
+| AnyDesk | 3641 (3449 to 4742) | 358 (315 to 386) | 583 (546 to 998) | 133 (100 to 259) | not measured | 59.9 (55.5 to 60.3, n = 7) |
+| CrossDesk | 2452 (2131 to 2929) | 167 (157 to 190) | 102 (74 to 292) | 91 (74 to 434) | 100 (77 to 983) | 44.9 (7.4 to 54.5, n = 6) |
+| Steam Link | 8398 (7822 to 8870) | 226 (210 to 351) | 104 (70 to 352) | 106 (70 to 189) | 133 (114 to 219) | 54.1 (48.9 to 55.9, n = 6) |
+| Parsec | 2815 (2127 to 3134) | 620 (322 to 907) | 106 (80 to 142) | 95 (72 to 184) | not measured | 54.0 (51.1 to 59.3, n = 6) |
+
+Compared by whole visits (exact rank test, corrected for all 49 things compared; checked a second time by an agent told to disprove it), LightSpeed is ahead of every app at
+opening, coming back, taps and letters, wherever the app could be measured (p < 0.01 each). Drags: ahead of Moonlight, CrossDesk and Steam Link; against Nightjar only just (p = 0.04, n = 8 visits
+each, and gone without one of two visits), so that was raced again, below. **Not a win:** smoothness against AnyDesk, a tie at the 60 pictures a second the laptop's screen makes.
+**What it needs:** the experimental interface, which is off in a new installation: opening straight to the desktop, the kept connection and drawing straight onto the screen are part of it.
+**Not measured:** taps in RustDesk (they never click on this PC), drags in TightVNC, RustDesk, AnyDesk and Parsec (the window saw none, or the picture changed without the PC),
+smoothness of Nightjar with its front buffer (a copy of the screen doesn't show it; without it: a tie, below). Our slowest opening, 598 ms, was quicker than the quickest of any other app (852).
+`python tools/race_page.py "2026-12-23 20:50" -o page.html` draws it with every single measurement.
+
+**The same evening, to close its gaps** (same phone, laptop, settings and `aa16c1c436eb`; middles):
+
+| When | What | LightSpeed | Others |
+|---|---|---|---|
+| 22:28 to 22:40 | Nightjar again, upright, 9 visits each | Opening 217 ms (n = 9), back 110 (n = 9), tap 58 (n = 90), letter 56 (n = 54), **drag 79 (n = 36)** | 1716, 2328 (n = 9 each), 74 (n = 85, 5 lost), 74 (n = 54), **86 (n = 36)**. Won on all five. Drags of both upright races together, by visits: 81 (n = 17) against 86 (n = 17), p < 0.001 |
+| 22:41 to 22:45 | Nightjar with its front buffer off, so its smoothness can be counted | 60.2 pictures a second (n = 4) | 59.9 (n = 4): **a tie** |
+| 22:01 to 22:20 | The phone held sideways all the time, so nobody loses time turning it, 7 visits each | Opening 300 ms, back 108 (n = 7 each), tap 62 (n = 70), letter 64 (n = 42), drag 86 (n = 28) | Won on all five against Moonlight and Steam Link. Nightjar: won at opening (1987) and coming back (2425); its taps, letters and drags were slower too, but too few visits to prove it there. My uploads kept the laptop busy in some visits, so no word on smoothness. Steam Link missed 2 returns because the script didn't wait for it (fixed) |
+| 23:18 to 23:37, app `bfbd083` | Remio, "Ultra", direct touch, 7 visits each | Opening 244 ms (214 to 326), back 106 (98 to 142, n = 7 each), tap 58 (36 to 665, n = 70), 60.0 pictures a second (n = 6) | 3603 (3545 to 3669), 159 (153 to 215, n = 7 each), 95 (80 to 127, n = 70), 33.6 (n = 6). **Won on all four, p < 0.02 corrected.** Letters: 58 (n = 42) against 89 (73 to 107, n = 18) in one later visit, so not in turns. Its drags mostly scroll: not compared. One of our 70 taps took 665 ms, cause not known. Two things may slow Remio's opening: it couldn't reach its makers' server, and its pretend screen was missing |
+| 22:50 | Coming back after **15 s**, 8 each | 178 ms (144 to 206) | **CrossDesk 162 (150 to 181): quicker.** VNC 490 (401 to 503), RustDesk 7037 (202 to 7156) |
+| 23:43 to 23:53, app and PC program `94a3e5f`: the kept connection now rests instead of ending | The same again, 2 rounds of 4 returns, the second backwards | **137 ms** (113 to 166) | CrossDesk 166 (151 to 182, p = 0.015), Remio 177 (157 to 226, p < 0.001). **Won.** Exact rank test between single returns |
+| 21:59 | Coming back with the phone sideways | 113 ms (100 to 169, n = 6) | Parsec 576 (191 to 652, n = 6): turning the phone is not why it is slower |
+
 ## Races we ran ourselves
 
-Same phone (Pixel 7), same PC (the 2017 laptop, i7-8550U), same Wi-Fi, same picture settings, in turns, timed from the phone's own
+Same phone (Pixel 7), same PC (the 2017 laptop, i7-8550U), same Wi-Fi, in turns, each app with the picture settings its row names, timed from the phone's own
 screen by `tools/race.py`. `tools/race_chart.py` draws them with every single measurement and its n. This is the evidence for "fastest"; the published numbers below are only a guide to who to race.
 
 | Date | Measure | LightSpeed | Rival | Rival's versions and settings |
@@ -47,6 +85,29 @@ screen by `tools/race.py`. `tools/race_chart.py` draws them with every single me
 | same | Back to the app after 4 s in another | **184 ms** median, 164 to 208, n = 10 | Steam Link 238 (202 to 361, n = 8, 2 of 10 failed) | **Won, p < 0.001** |
 | same | Tap to changed picture | **80 ms** median, 55 to 689, n = 100; first taps alone 79, n = 10 | Steam Link 106 (81 to 129, n = 80); first taps alone 104, n = 8 | **Won, p < 0.001**, also the first tap, and the slowest of a visit (95 against 118, p = 0.013). Our two worst of all, 181 and 689, were in one visit |
 | same | Smoothness by Android's own record, counts of 3 s | 57.8 pictures a second, 50.8 to 60.3, n = 10. Longest wait 44 ms (33 to 122) | Steam Link 59.9, 57.8 to 60.2, n = 8. Longest wait 58 ms (33 to 78) | **A tie** (p = 0.16). The laptop's window drew fewer in our visits; each app showed nearly all of them |
+
+### Each rival at its quickest
+
+Up to the morning of 2026-12-23 the rivals ran at their defaults or what their makers recommend. From that evening on each one has the settings that made it
+quickest here, tried one by one with `race.py --hands`:
+
+| Rival | Its settings | What that did (all n are single taps or drags of a trial visit) |
+|---|---|---|
+| Nightjar with Rubylight, a new fork of our own origins and the closest rival | "Lowest delay", "Render through Vulkan" and "Vulkan front buffer" on | Tap 73.5 ms (n = 30) with its front buffer, 88.6 (n = 30) with Vulkan alone. PyroWave, its other format, needs about 400 Mbps and was not tried |
+| CrossDesk | Its "Smooth" setting, 120 pictures a second, "Native touch" on, as drags do nothing without it. By home address, not through its makers' server | Tap 90 ms (n = 10) with native touch, 78 (n = 10) without, so its taps could be about 12 ms quicker than in the race, and still behind |
+| Steam Link | Video "Fast" instead of "Beautiful", low latency video on, direct touch | Tap 103 ms (n = 10) |
+| Parsec | VSync off on the phone, H.265 | Tap 102 ms (n = 10) |
+| Moonlight with Sunshine | "Prefer lowest latency", 90 a second | |
+| AVNC with TightVNC | The server looks for changes every 30 ms, its quickest | |
+| RustDesk | "Optimize reaction time". Its taps never click on this PC, so only its other measures count | |
+| AnyDesk | Best performance, direct touch | |
+| Remio | "Ultra – 50 Mbps · 90 fps", direct touch, only at home | |
+
+Coming back is timed by each app's icon. Nightjar and Moonlight are opened by their own shortcut, which skips their menus; Nightjar's normal icon takes as long
+to come back, 2046 to 2320 ms (n = 5) against 2283 (n = 1). The race comes back after 4 s; longer breaks are the rows about 15 s above. After 170 s
+LightSpeed's kept connection ends, and coming back is an opening again.
+Not raced: TeamViewer, RealVNC, Splashtop, NoMachine, Jump Desktop, UU Remote, ToDesk, DeskIn and AnyViewer, which need an account or money. Remio's installer
+makes Windows trust a private person's certificate, so it was never run: the program was unpacked and cut off from the internet. The race of 2026-12-23, 08:14 is void: two test windows were open.
 
 Two more races of that afternoon (14:00 and 14:07) were stopped after three visits to change the program; LightSpeed's numbers in them were normal. All races used `dc8a5e9`; the version installed since, `228f28c`, has not been raced.
 

@@ -289,6 +289,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             return false;
         }
         HeadStart.begin(this, stream);
+        stream.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);     // Android would fade the picture in for 0.1 s after it is there
         startActivity(stream);
         overridePendingTransition(0, 0);
         return true;

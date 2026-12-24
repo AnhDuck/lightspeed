@@ -101,6 +101,7 @@ static uint32_t lastGoodFrame;
 static uint32_t lastSeenFrame;
 static bool stopping;
 static bool disconnectPending;
+static volatile bool resting;
 static bool encryptedControlStream;
 static bool hdrEnabled;
 static SS_HDR_METADATA hdrMetadata;
@@ -317,6 +318,8 @@ static bool supportsIdrFrameRequest;
 
 #define LOSS_REPORT_INTERVAL_MS 50
 #define PERIODIC_PING_INTERVAL_MS 100
+// Rare enough for the Wi-Fi chip to nap in between. ENet sends one of its own as often
+#define RESTING_PING_INTERVAL_MS 500
 
 // Initializes the control stream
 int initializeControlStream(void) {
@@ -365,6 +368,7 @@ int initializeControlStream(void) {
     lastGoodFrame = 0;
     lastSeenFrame = 0;
     disconnectPending = false;
+    resting = false;
     intervalGoodFrameCount = 0;
     intervalTotalFrameCount = 0;
     intervalStartTimeMs = 0;
@@ -1021,6 +1025,8 @@ static void asyncCallbackThreadFunc(void* context) {
 // LightSpeed: must match packet_type in the host's follow_focus.h
 #define LS_FOLLOW_FOCUS_PTYPE 0x3003
 #define LS_MONITORS_PTYPE 0x3004
+// LightSpeed: must match packet_type in the host's rest.h
+#define LS_REST_PTYPE 0x3005
 
 static bool needsAsyncCallback(unsigned short packetType) {
     return packetType == packetTypes[IDX_RUMBLE_DATA] ||
@@ -1470,7 +1476,7 @@ static void lossStatsThreadFunc(void* context) {
             }
 
             // Wait a bit
-            PltSleepMsInterruptible(&lossStatsThread, PERIODIC_PING_INTERVAL_MS);
+            PltSleepMsInterruptible(&lossStatsThread, resting ? RESTING_PING_INTERVAL_MS : PERIODIC_PING_INTERVAL_MS);
         }
     }
     else {
@@ -1699,6 +1705,12 @@ int sendInputPacketOnControlStream(unsigned char* data, int length, uint8_t chan
     // Send the input data (no reply expected)
     if (sendMessageAndForget(packetTypes[IDX_INPUT_DATA], length, data, channelId, flags, moreData) == 0) {
         return -1;
+    }
+
+    if (!moreData) {
+        // Fingers and keys going down or up; their moves aren't sent reliably
+        pushThroughRouter((flags & ENET_PACKET_FLAG_RELIABLE) &&
+                          (channelId == CTRL_CHANNEL_TOUCH || channelId == CTRL_CHANNEL_KEYBOARD || channelId == CTRL_CHANNEL_UTF8));
     }
 
     return 0;
@@ -2098,6 +2110,21 @@ int LiSendFollowFocus(bool wanted) {
     uint8_t payload[4] = {wanted, 0, 0, 0};
     return sendMessageAndForget(
         LS_FOLLOW_FOCUS_PTYPE,
+        sizeof(payload),
+        payload,
+        CTRL_CHANNEL_SERVERCTL,
+        ENET_PACKET_FLAG_RELIABLE,
+        false
+    );
+}
+
+// LightSpeed: ask the PC to send no pictures and no sound for a while, or to go on with a complete picture.
+// A PC program that doesn't know this goes on sending.
+int LiSendRest(bool wanted) {
+    uint8_t payload[4] = {wanted, 0, 0, 0};
+    resting = wanted;
+    return sendMessageAndForget(
+        LS_REST_PTYPE,
         sizeof(payload),
         payload,
         CTRL_CHANNEL_SERVERCTL,

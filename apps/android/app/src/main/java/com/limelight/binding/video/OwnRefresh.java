@@ -10,13 +10,17 @@ import android.view.Choreographer;
  * Gives each picture a refresh of the screen to itself.
  *
  * Wi-Fi delivers pictures unevenly. When two reach the screen between the same two refreshes, Android only shows the
- * second: 5 to 8 of 60 a second at 90 Hz. Here the second one waits for the next refresh. All others are shown at once.
+ * second: 5 to 8 of 60 a second at 90 Hz. Here the second one waits for the next refresh. All others are shown at once,
+ * and so is the first change after a still picture: there is no movement yet to keep smooth.
  */
 final class OwnRefresh {
     private static final int PICTURES = 8;
     /** Ready this shortly before the deadline, a picture may make that refresh or the one after: of 172 that were late on the
      *  Pixel 7, 163 were this close, and so were 48 that were not late. */
     private static final long TOO_CLOSE_NS = 1_500_000;
+
+    /** The PC repeats a still picture every 50 ms, unless its settings ask for more. Films come every 33 or 42 ms. */
+    static final long STILL_NS = 45_000_000;
 
     private final HandlerThread thread;
     private final Handler handler;
@@ -70,6 +74,7 @@ final class OwnRefresh {
 
     long next(long nowNs, Rhythm r) {
         long eighthLast = arrivals[arrived % PICTURES];
+        long last = arrivals[(arrived + PICTURES - 1) % PICTURES], beforeLast = arrivals[(arrived + PICTURES - 2) % PICTURES];
         arrivals[arrived++ % PICTURES] = nowNs;
         if (r == null || nowNs - r.deadlineNs > 1_000_000_000L) {
             return 0;
@@ -79,7 +84,9 @@ final class OwnRefresh {
         boolean taken = first - lastShownNs < r.periodNs / 2;
         // With as many pictures as refreshes, waiting would never end
         boolean spare = arrived > PICTURES && nowNs - eighthLast > PICTURES * r.periodNs * 115 / 100;
-        if (!taken || !spare) {
+        // The one before was probably the still picture once more, and this is what a tap changed: it takes the other's place
+        boolean lastWasStill = last - beforeLast > STILL_NS;
+        if (!taken || !spare || lastWasStill) {
             lastShownNs = Math.max(safe, lastShownNs);
             return 0;
         }

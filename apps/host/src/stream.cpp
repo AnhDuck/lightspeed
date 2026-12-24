@@ -52,6 +52,7 @@ extern "C" {
 #include "host_stats.h"
 #include "haptics_gain.h"
 #include "input.h"
+#include "last_tap.h"
 #include "logging.h"
 #include "network.h"
 #include "nvhttp.h"
@@ -62,6 +63,7 @@ extern "C" {
 #include "pyrowave_bandwidth.h"
 #include "pyrowave_protocol.h"
 #include "remote_display_topology.h"
+#include "rest.h"
 #include "rtsp.h"
 #include "rtsp_pending_policy.h"
 #include "send_result_observation.h"
@@ -703,6 +705,7 @@ namespace stream {
       std::uint64_t gcm_iv_counter;
 
       safe::mail_raw_t::event_t<bool> idr_events;
+      safe::mail_raw_t::event_t<bool> resting;  ///< LightSpeed: see rest.h
       safe::mail_raw_t::event_t<std::pair<int64_t, int64_t>> invalidate_ref_frames_events;
       safe::mail_raw_t::event_t<int> bitrate_events;
       // HTTP bitrate control is concurrent with the UDP sender.
@@ -1798,7 +1801,7 @@ namespace stream {
     if (!control.follow_focus || now < control.follow_focus_next) {
       return;
     }
-    control.follow_focus_next = now + 16ms;
+    control.follow_focus_next = now + (session->video.resting->peek() ? 1000ms : 16ms);
     if (const auto screen = control.streamed_screen_event->view_if_newer(control.streamed_screen_generation)) {
       control.streamed_screen = *screen;
     }
@@ -1831,6 +1834,23 @@ namespace stream {
     }
   }
 #endif
+
+  /// Controllers don't count: a stick or a motion sensor reports all the time.
+  void note_tap(const std::vector<std::uint8_t> &message) {
+    const auto kind = util::packet::read_i32_le({(const char *) message.data(), message.size()}, sizeof(std::int32_t));
+    switch (kind ? (std::uint32_t) *kind : 0) {
+      case KEY_DOWN_EVENT_MAGIC:
+      case KEY_UP_EVENT_MAGIC:
+      case UTF8_TEXT_EVENT_MAGIC:
+      case MOUSE_BUTTON_DOWN_EVENT_MAGIC_GEN5:
+      case MOUSE_BUTTON_UP_EVENT_MAGIC_GEN5:
+      case SCROLL_MAGIC_GEN5:
+      case SS_HSCROLL_MAGIC:
+      case SS_TOUCH_MAGIC:
+      case SS_PEN_MAGIC:
+        last_tap::note();
+    }
+  }
 
   void controlBroadcastThread(control_server_t *server) {
 #ifdef _WIN32
@@ -1959,6 +1979,21 @@ namespace stream {
       session->video.idr_events->raise(true);
     });
 
+    server->map(rest::packet_type, [](session_t *session, const std::string_view &payload) {
+      const auto wanted = util::packet::read_u8(payload, 0);
+      if (!wanted) {
+        return;
+      }
+      BOOST_LOG(info) << (*wanted ? "The client rests: no pictures and no sound until it is back"sv : "The client is back"sv);
+      session->video.resting->raise(*wanted != 0);
+      if (!*wanted) {
+        session->video.idr_events->raise(true);
+#ifdef _WIN32
+        session->control.follow_focus_next = {};
+#endif
+      }
+    });
+
     server->map(packetTypes[IDX_INVALIDATE_REF_FRAMES], [&](session_t *session, const std::string_view &payload) {
       const auto first_frame = util::packet::read_i64_le(payload, 0);
       const auto last_frame = util::packet::read_i64_le(payload, sizeof(std::int64_t));
@@ -2027,6 +2062,7 @@ namespace stream {
         std::copy(payload.end() - 16, payload.end(), std::begin(iv));
       }
 
+      note_tap(plaintext);
       input::passthrough(session->input, std::move(plaintext), session->permission);
     });
 
@@ -2177,6 +2213,7 @@ namespace stream {
       // IDX_INPUT_DATA callback will attempt to decrypt unencrypted data, therefore we need pass it directly
       if (*type == packetTypes[IDX_INPUT_DATA]) {
         plaintext.erase(std::begin(plaintext), std::begin(plaintext) + 4);
+        note_tap(plaintext);
         input::passthrough(session->input, std::move(plaintext), session->permission);
       } else {
         server->call(*type, session, next_payload, true);
@@ -2502,6 +2539,25 @@ namespace stream {
     while (!broadcast_shutdown_event->peek()) {
       io.run();
     }
+  }
+
+  /**
+   * @brief Makes a home router pass a picture on at once.
+   *
+   * A Wi-Fi router may hold packets back to pass them on in groups: every 10 ms, or as soon as it has 32. So the end of nearly
+   * every picture waited there, 5 ms on average. 32 tiny packets behind it fill the group. Moonlight's apps skip packets this short.
+   */
+  void push_through_router(udp::socket &sock, session_t &session) {
+    constexpr std::size_t group = 32, size = 6;
+    static std::array<char, group * size> nothing {};
+    auto to = session.video.peer.address();
+    if (net::from_address(to.to_string()) != net::LAN || session.config.videoQosType == 0) {  // 0: the app says it's away, through a VPN
+      return;
+    }
+    auto from = session.source_address();
+    std::vector<platf::buffer_descriptor_t> data {{nothing.data(), nothing.size()}};
+    auto batch = platf::batched_send_info_t {nullptr, 0, data, size, 0, group, (std::uintptr_t) sock.native_handle(), to, session.video.peer.port(), from};
+    platf::send_batch(batch);  // if it fails, the picture is only as late as before
   }
 
   void videoBroadcastThread(udp::socket &sock) {
@@ -3238,6 +3294,7 @@ namespace stream {
         session->video.lowseq = lowseq;
 
         if (burst_first_send) {
+          push_through_router(sock, *session);
           const double burst_ms = std::chrono::duration<double, std::milli>(burst_last_return - *burst_first_send).count();
           frame_burst_logger.collect_and_log(burst_ms);
           const std::size_t burst_bytes = ratecontrol_frame_packets_sent * datagram_size;
@@ -4770,6 +4827,7 @@ namespace stream {
       };
 
       session->video.idr_events = mail->event<bool>(mail::idr);
+      session->video.resting = mail->event<bool>(mail::rest);
       session->video.invalidate_ref_frames_events = mail->event<std::pair<int64_t, int64_t>>(mail::invalidate_ref_frames);
       session->video.bitrate_events = mail->event<int>(mail::dynamic_bitrate);
       session->video.lowseq = 0;

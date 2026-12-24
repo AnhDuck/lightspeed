@@ -19,6 +19,7 @@ public final class ExperimentalInterface {
             {"checkbox_multi_touch_gestures", false, true},
             {"checkbox_smart_clipboard_sync", false, true},
             {"checkbox_smart_clipboard_sync_toast", true, false},
+            {PreferenceConfiguration.FRONT_BUFFER, false, true},
     };
 
     private ExperimentalInterface() {}

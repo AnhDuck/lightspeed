@@ -20,10 +20,29 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     private AudioTrack track;
     private SoundTest test;
+    private volatile boolean quiet;
 
     public AndroidAudioRenderer(Context context, boolean enableAudioFx) {
         this.context = context;
         this.enableAudioFx = enableAudioFx;
+    }
+
+    /** Throws the sound away while nobody sees the picture it belongs to. */
+    public void setQuiet(boolean quiet) {
+        this.quiet = quiet;
+        if (track == null) {
+            return;
+        }
+        try {
+            if (quiet) {
+                track.pause();
+                track.flush();
+            } else {
+                track.play();
+            }
+        } catch (IllegalStateException e) {
+            LimeLog.warning("Sound: " + e);
+        }
     }
 
     private AudioTrack createAudioTrack(int channelConfig, int sampleRate, int bufferSize, boolean lowLatency) {
@@ -189,6 +208,9 @@ public class AndroidAudioRenderer implements AudioRenderer {
 
     @Override
     public void playDecodedAudio(short[] audioData) {
+        if (quiet) {
+            return;
+        }
         // Only queue up to 40 ms of pending audio data in addition to what AudioTrack is buffering for us.
         if (MoonBridge.getPendingAudioDuration() < 40) {
             // This will block until the write is completed. That can cause a backlog

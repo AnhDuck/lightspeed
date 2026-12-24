@@ -470,6 +470,11 @@ public class NvConnection {
         awayAddress = address;
     }
 
+    /** The screen that began this connection is closing, and the connection goes on without it. */
+    void forgetScreen() {
+        context.connListener = null; // only needed until the connection is up
+    }
+
     /** Where the PC answered. */
     public ComputerDetails.AddressTuple getServerAddress() {
         return context.serverAddress;

@@ -7,6 +7,8 @@
 
 #define FIRST_FRAME_PORT 47996
 
+#define ROUTER_GROUP 32
+
 static RTP_VIDEO_QUEUE rtpQueue;
 
 static SOCKET rtpSocket = INVALID_SOCKET;
@@ -81,6 +83,39 @@ void announceVideoStream(void) {
     SET_PORT(&saddr, VideoPortNumber);
     VideoPingPayload.sequenceNumber = BE32(1);
     sendto(rtpSocket, (char*)&VideoPingPayload, sizeof(VideoPingPayload), 0, (struct sockaddr*)&saddr, AddrLen);
+}
+
+// LightSpeed: a Wi-Fi router may hold packets back to pass them on in groups. Ours does it every 10 ms, or as soon as it has 32.
+// So 32 tiny ones behind a tap take it to the PC up to 10 ms sooner. The PC ignores packets of this length.
+// Only the input thread calls it. Not at once: at most every 10 ms, for a mouse or a sensor can send a thousand messages a second.
+void pushThroughRouter(bool atOnce) {
+    static uint64_t last;
+    static char nothing[6];
+    LC_SOCKADDR saddr;
+    SOCKET s = rtpSocket;
+
+    if (s == INVALID_SOCKET || StreamConfig.streamingRemotely != STREAM_CFG_LOCAL || (!atOnce && PltGetMillis() - last < 10)) {
+        return;
+    }
+    last = PltGetMillis();
+    memcpy(&saddr, &RemoteAddr, sizeof(saddr));
+    SET_PORT(&saddr, VideoPortNumber);
+#ifdef __linux__
+    struct iovec data = { nothing, sizeof(nothing) };
+    struct mmsghdr all[ROUTER_GROUP];
+    memset(all, 0, sizeof(all));
+    for (int i = 0; i < ROUTER_GROUP; i++) {
+        all[i].msg_hdr.msg_name = &saddr;
+        all[i].msg_hdr.msg_namelen = AddrLen;
+        all[i].msg_hdr.msg_iov = &data;
+        all[i].msg_hdr.msg_iovlen = 1;
+    }
+    sendmmsg(s, all, ROUTER_GROUP, MSG_DONTWAIT);
+#else
+    for (int i = 0; i < ROUTER_GROUP; i++) {
+        sendto(s, nothing, sizeof(nothing), 0, (struct sockaddr*)&saddr, AddrLen);
+    }
+#endif
 }
 
 // UDP Ping proc

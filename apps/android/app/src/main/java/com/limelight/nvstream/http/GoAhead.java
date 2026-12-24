@@ -3,6 +3,8 @@ package com.limelight.nvstream.http;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /** Lets a request get everything ready and then wait to be sent, or not be sent at all. */
@@ -12,6 +14,12 @@ public final class GoAhead {
 
     private final CountDownLatch decided = new CountDownLatch(1);
     private volatile boolean calledOff;
+    private final Future<Boolean> check;
+
+    /** @param check worked out while connecting: whether the request is still the right one */
+    public GoAhead(Future<Boolean> check) {
+        this.check = check;
+    }
 
     public void send() {
         decided.countDown();
@@ -34,6 +42,11 @@ public final class GoAhead {
             if (!decided.await(LONGEST_WAIT_MS, TimeUnit.MILLISECONDS) || calledOff) {
                 throw new IOException("Called off");
             }
+            if (!check.get()) {
+                throw new IOException("Something changed since last time");
+            }
+        } catch (ExecutionException e) {
+            throw new IOException(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException("Interrupted while waiting to send");

@@ -27,15 +27,22 @@ public final class BlankScreen {
         void picture();
     }
 
+    /** Copies what the user sees, made small, as {@link PixelCopy#request} does. */
+    public interface Copier {
+        void copy(Surface from, Bitmap into, PixelCopy.OnPixelCopyFinishedListener done, Handler handler);
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Bitmap sample = Bitmap.createBitmap(48, 27, Bitmap.Config.ARGB_8888);
     private final Supplier<Surface> surface;
+    private final Copier copier;
     private final Listener listener;
     private int blanks;
     private boolean stopped;
 
-    public BlankScreen(Supplier<Surface> surface, Listener listener) {
+    public BlankScreen(Supplier<Surface> surface, Copier copier, Listener listener) {
         this.surface = surface;
+        this.copier = copier;
         this.listener = listener;
         handler.postDelayed(this::look, EVERY_MS);
     }
@@ -52,7 +59,7 @@ public final class BlankScreen {
             return;
         }
         try {
-            PixelCopy.request(now, sample, this::looked, handler);
+            copier.copy(now, sample, this::looked, handler);
         } catch (IllegalArgumentException surfaceGone) {
             handler.postDelayed(this::look, EVERY_MS);
         }

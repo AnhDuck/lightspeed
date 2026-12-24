@@ -35,6 +35,7 @@ extern "C" {
 #endif
 #include "src/amf/amf_d3d11.h"
 #include "src/config.h"
+#include "src/last_tap.h"
 #include "src/logging.h"
 #include "src/nvenc/nvenc_config.h"
 #include "src/nvenc/nvenc_d3d11_native.h"
@@ -2474,56 +2475,75 @@ namespace platf::dxgi {
     HRESULT status;
     DXGI_OUTDUPL_FRAME_INFO frame_info;
 
-    resource_t::pointer res_p {};
-    auto capture_status = dup.next_frame(frame_info, timeout, &res_p);
-    resource_t res {res_p};
-
-    if (capture_status != capture_e::ok) {
-      return capture_status;
-    }
-
-    const bool mouse_update_flag = frame_info.LastMouseUpdateTime.QuadPart != 0 || frame_info.PointerShapeBufferSize > 0;
-    const bool frame_update_flag = frame_info.LastPresentTime.QuadPart != 0;
-    const bool update_flag = mouse_update_flag || frame_update_flag;
-
-    if (!update_flag) {
-      return capture_e::timeout;
-    }
-
-    const auto host_processing_timestamp = std::chrono::steady_clock::now();
+    resource_t res;
+    bool frame_update_flag;
+    std::chrono::steady_clock::time_point host_processing_timestamp;
     std::optional<std::chrono::steady_clock::time_point> frame_timestamp;
-    if (auto qpc_displayed = std::max(frame_info.LastPresentTime.QuadPart, frame_info.LastMouseUpdateTime.QuadPart)) {
-      // Translate QueryPerformanceCounter() value to steady_clock time point
-      frame_timestamp = std::chrono::steady_clock::now() - qpc_time_difference(qpc_counter(), qpc_displayed);
-    }
+    const auto give_up = std::chrono::steady_clock::now() + timeout;
 
-    if (frame_info.PointerShapeBufferSize > 0) {
-      DXGI_OUTDUPL_POINTER_SHAPE_INFO shape_info {};
+    // LightSpeed: a hidden pointer moves along with every finger. That changes nothing on the screen, but it used to be sent as a
+    // picture, and the next real one then waited for its turn. So keep waiting for a real one. Once in 100 ms it still counts,
+    // for whoever moves the pointer to get a picture.
+    for (bool nothing_new = true; nothing_new;) {
+      res.reset();
+      resource_t::pointer res_p {};
+      const auto left = std::chrono::ceil<std::chrono::milliseconds>(give_up - std::chrono::steady_clock::now());
+      auto capture_status = dup.next_frame(frame_info, std::clamp(left, 0ms, timeout), &res_p);
+      res.reset(res_p);
 
-      util::buffer_t<std::uint8_t> img_data {frame_info.PointerShapeBufferSize};
-
-      UINT dummy;
-      status = dup.dup->GetFramePointerShape(img_data.size(), std::begin(img_data), &dummy, &shape_info);
-      if (FAILED(status)) {
-        BOOST_LOG(error) << "Failed to get new pointer shape [0x"sv << util::hex(status).to_string_view() << ']';
-
-        return capture_e::error;
+      if (capture_status != capture_e::ok) {
+        return capture_status;
       }
 
-      auto alpha_cursor_img = make_cursor_alpha_image(img_data, shape_info);
-      auto xor_cursor_img = make_cursor_xor_image(img_data, shape_info);
+      const bool mouse_update_flag = frame_info.LastMouseUpdateTime.QuadPart != 0 || frame_info.PointerShapeBufferSize > 0;
+      frame_update_flag = frame_info.LastPresentTime.QuadPart != 0;
+      const bool update_flag = mouse_update_flag || frame_update_flag;
 
-      if (!set_cursor_texture(device.get(), cursor_alpha, std::move(alpha_cursor_img), shape_info) ||
-          !set_cursor_texture(device.get(), cursor_xor, std::move(xor_cursor_img), shape_info)) {
-        return capture_e::error;
+      if (!update_flag) {
+        return capture_e::timeout;
       }
-    }
 
-    if (frame_info.LastMouseUpdateTime.QuadPart) {
-      cursor_alpha.set_pos(frame_info.PointerPosition.Position.x, frame_info.PointerPosition.Position.y, width, height, display_rotation, frame_info.PointerPosition.Visible);
+      host_processing_timestamp = std::chrono::steady_clock::now();
+      frame_timestamp.reset();
+      if (auto qpc_displayed = std::max(frame_info.LastPresentTime.QuadPart, frame_info.LastMouseUpdateTime.QuadPart)) {
+        // Translate QueryPerformanceCounter() value to steady_clock time point
+        frame_timestamp = std::chrono::steady_clock::now() - qpc_time_difference(qpc_counter(), qpc_displayed);
+      }
 
-      cursor_xor.set_pos(frame_info.PointerPosition.Position.x, frame_info.PointerPosition.Position.y, width, height, display_rotation, frame_info.PointerPosition.Visible);
+      if (frame_info.PointerShapeBufferSize > 0) {
+        DXGI_OUTDUPL_POINTER_SHAPE_INFO shape_info {};
+
+        util::buffer_t<std::uint8_t> img_data {frame_info.PointerShapeBufferSize};
+
+        UINT dummy;
+        status = dup.dup->GetFramePointerShape(img_data.size(), std::begin(img_data), &dummy, &shape_info);
+        if (FAILED(status)) {
+          BOOST_LOG(error) << "Failed to get new pointer shape [0x"sv << util::hex(status).to_string_view() << ']';
+
+          return capture_e::error;
+        }
+
+        auto alpha_cursor_img = make_cursor_alpha_image(img_data, shape_info);
+        auto xor_cursor_img = make_cursor_xor_image(img_data, shape_info);
+
+        if (!set_cursor_texture(device.get(), cursor_alpha, std::move(alpha_cursor_img), shape_info) ||
+            !set_cursor_texture(device.get(), cursor_xor, std::move(xor_cursor_img), shape_info)) {
+          return capture_e::error;
+        }
+      }
+
+      const bool pointer_was_visible = cursor_alpha.visible || cursor_xor.visible;
+      if (frame_info.LastMouseUpdateTime.QuadPart) {
+        cursor_alpha.set_pos(frame_info.PointerPosition.Position.x, frame_info.PointerPosition.Position.y, width, height, display_rotation, frame_info.PointerPosition.Visible);
+
+        cursor_xor.set_pos(frame_info.PointerPosition.Position.x, frame_info.PointerPosition.Position.y, width, height, display_rotation, frame_info.PointerPosition.Visible);
+      }
+
+      nothing_new = !frame_update_flag && !pointer_was_visible && !cursor_alpha.visible && !cursor_xor.visible &&
+                    !std::holds_alternative<std::monostate>(last_frame_variant) &&
+                    (host_processing_timestamp - last_picture_at < 100ms || last_tap::still_due() > 0ns);
     }
+    last_picture_at = host_processing_timestamp;
 
     const bool blend_mouse_cursor_flag = (cursor_alpha.visible || cursor_xor.visible) && cursor_visible;
 

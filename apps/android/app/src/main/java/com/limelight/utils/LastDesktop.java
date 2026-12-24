@@ -58,12 +58,19 @@ public final class LastDesktop {
      * After a game too: it must not start again by itself.
      */
     public static Intent forAppLaunch(Context context) {
-        if (!isWanted(context)) {
-            return null;
-        }
-        SharedPreferences saved = prefs(context);
-        if (saved.getBoolean(OPENING, false)) {
+        Intent stream = expected(context);
+        if (stream != null) {
+            prefs(context).edit().putBoolean(OPENING, true).apply();
+        } else if (isWanted(context) && prefs(context).getBoolean(OPENING, false)) {
             settled(context);
+        }
+        return stream;
+    }
+
+    /** What {@link #forAppLaunch} would open now, without opening it. */
+    public static Intent expected(Context context) {
+        SharedPreferences saved = prefs(context);
+        if (!isWanted(context) || saved.getBoolean(OPENING, false)) {
             return null;
         }
         Intent stream = load(context, saved, "");
@@ -71,7 +78,6 @@ public final class LastDesktop {
             return null;
         }
         HomeOrAway.choose(context, stream);
-        saved.edit().putBoolean(OPENING, true).apply();
         return stream;
     }
 

@@ -3,6 +3,9 @@
 #if defined(__vita__)
 #include <pthread.h>
 #endif
+#if defined(__ANDROID__)
+#include <sys/resource.h>
+#endif
 
 // The maximum amount of time before observing an interrupt
 // in PltSleepMsInterruptible().
@@ -81,6 +84,14 @@ void* ThreadProc(void* context) {
     pthread_setname_np(pthread_self(), ctx->name);
 #elif defined(LC_DARWIN)
     pthread_setname_np(ctx->name);
+#endif
+
+#if defined(__ANDROID__)
+    // LightSpeed: a picture and a tap each pass through one of these. As urgent as drawing (THREAD_PRIORITY_URGENT_DISPLAY),
+    // so that neither waits behind the app's other threads. If Android refuses, all is as before.
+    if (strcmp(ctx->name, "VideoRecv") == 0 || strcmp(ctx->name, "InputSend") == 0) {
+        setpriority(PRIO_PROCESS, 0, -8);
+    }
 #endif
 
     ctx->entry(ctx->context);

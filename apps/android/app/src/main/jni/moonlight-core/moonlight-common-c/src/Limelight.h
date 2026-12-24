@@ -595,6 +595,7 @@ bool LiGetEstimatedRttInfo(uint32_t* estimatedRtt, uint32_t* estimatedRttVarianc
 
 // This function sends a request to the server to execute the requested cmd id.
 int LiSendFollowFocus(bool wanted);
+int LiSendRest(bool wanted);
 int LiSendShowMonitor(uint8_t position);
 int LiSendExecServerCmd(uint8_t cmdId);
 

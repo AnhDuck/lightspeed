@@ -16,7 +16,7 @@ public class OwnRefreshTest {
     private static final OwnRefresh.Rhythm TEN = new OwnRefresh.Rhythm(1005 * MS, 1000 * MS, 10 * MS);
 
     private final OwnRefresh refresh = new OwnRefresh();
-    private long now = 801 * MS;
+    private long now = 885 * MS;
 
     @Before
     public void sixtyASecondForAWhile() {
@@ -62,6 +62,14 @@ public class OwnRefreshTest {
                 assertEquals(0, at);
             }
         }
+    }
+
+    @Test
+    public void firstChangeAfterAStillPictureTakesItsPlace() {
+        now += 60 * MS;
+        assertEquals("the still picture once more", 0, refresh.next(now, TEN));             // shown at 1175
+        assertEquals("what the tap changed", 0, refresh.next(now + 3 * MS, TEN));           // at 1175 instead
+        assertEquals("from here on it moves", 1185 * MS - 5 * MS / 2, refresh.next(now + 5 * MS, TEN));
     }
 
     @Test

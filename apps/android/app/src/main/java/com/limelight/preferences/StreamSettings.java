@@ -337,7 +337,7 @@ public class StreamSettings extends AppCompatActivity {
         // the game streaming app this was built from, and is one tap further away.
         private static final java.util.Set<String> EVERYDAY = new java.util.HashSet<>(java.util.Arrays.asList(
                 ExperimentalInterface.KEY, "checkbox_open_last_desktop", "checkbox_follow_focus",
-                "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format",
+                "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", PreferenceConfiguration.FRONT_BUFFER,
                 "mouse_mode_list", "checkbox_host_audio", "checkbox_smart_clipboard_sync",
                 "checkbox_enable_perf_overlay"));
         private static boolean showEverything;
@@ -356,6 +356,14 @@ public class StreamSettings extends AppCompatActivity {
         private void arrangeForInterface(PreferenceScreen screen) {
             CheckBoxPreference choice = findPreference(ExperimentalInterface.KEY); // of the profile, when one is being edited
             boolean experimental = choice.isChecked();
+            CheckBoxPreference atOnce = findPreference(PreferenceConfiguration.FRONT_BUFFER);
+            if (!com.limelight.binding.video.MediaCodecDecoderRenderer.canShowAtOnce()) {
+                atOnce.getParent().removePreference(atOnce);
+            } else if (!getPrefs().contains(PreferenceConfiguration.FRONT_BUFFER)) {
+                atOnce.setPersistent(false);    // shown, but not a choice yet
+                atOnce.setChecked(experimental);
+                atOnce.setPersistent(true);
+            }
             choice.setOnPreferenceChangeListener((preference, on) -> {
                 ExperimentalInterface.switchTo(getPrefs(), (Boolean) on,
                         firstOffered(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1440P, PreferenceConfiguration.RES_1080P, PreferenceConfiguration.RES_720P),

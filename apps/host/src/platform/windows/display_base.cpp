@@ -50,6 +50,7 @@ typedef enum _D3DKMT_GPU_PREFERENCE_QUERY_STATE : DWORD {
 #include "misc.h"
 #include "src/config.h"
 #include "src/display_device.h"
+#include "src/last_tap.h"
 #include "src/logging.h"
 #include "src/platform/common.h"
 #if defined(SUNSHINE_ENABLE_FRAME_PUSH_CAPTURE) && SUNSHINE_ENABLE_FRAME_PUSH_CAPTURE
@@ -626,7 +627,10 @@ namespace platf::dxgi {
           // To avoid starving the encoding thread, sleep without the lock held for a little
           // while each time we reach our max frame timeout. This will only happen when nothing
           // is updating the display, so no visible stutter should be introduced by the sleep.
-          std::this_thread::sleep_for(10ms);
+          // LightSpeed: except right after a tap, whose picture would wait up to 10 ms here.
+          if (last_tap::still_due() == 0ns) {
+            std::this_thread::sleep_for(10ms);
+          }
         }
       }
 

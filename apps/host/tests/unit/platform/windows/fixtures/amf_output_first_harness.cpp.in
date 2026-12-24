@@ -5,6 +5,7 @@
 // output check, exercising the race even with the real capture-wait drain.
 #include "src/amf/amf_encoded_frame.h"
 #include "src/amf/amf_lifecycle.h"
+#include "src/last_tap.h"
 
 #include <algorithm>
 #include <array>
@@ -422,8 +423,19 @@ void check(bool ok, const char *msg) {
   std::cout << "PASS " << msg << '\n';
 }
 
+// No key picture or restart is asked for here, and no tap comes: last_tap::note() is never called.
+struct never_t {
+  bool peek() const {
+    return false;
+  }
+};
+
 struct image_queue {
   std::deque<model_clock::time_point> arrivals;
+
+  bool running() const {
+    return true;
+  }
 
   bool peek() {
     return !arrivals.empty() && arrivals.front() <= model_clock::now();
@@ -484,6 +496,10 @@ profile_result profile(int count, std::chrono::nanoseconds convert = 1ms) {
     }
     std::chrono::nanoseconds max_frametime = 100ms;
     auto image_wait_budget = max_frametime;
+    bool may_wait_for_tap = true;
+    const never_t reinit_event;
+    const auto *idr_events = &reinit_event;
+    const auto *invalidate_ref_frames_events = &reinit_event;
 #include "capture_wait.inc"
     if (!img) {
       break;
